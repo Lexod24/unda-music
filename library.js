@@ -37,12 +37,12 @@ function remember(played,seconds=a.currentTime,immediate=true){
  if(!current||missing(current)||restoring||!isFinite(seconds))return
  const k=keyOf(current),old=getData('playback')?.recent||[]
  const recent=played?[k,...old.filter(x=>x!==k)].slice(0,60):old
- put('playback',{track:k,seconds,queue:queue.map(keyOf).slice(0,3000),recent},immediate)
+ put('playback',{track:k,seconds,queue:(window.castPlayer?.savedQueue||queue).map(keyOf).slice(0,3000),recent},immediate)
  if(tab===3&&played)render()
 }
-setInterval(()=>{if(!a.paused)remember(false,a.currentTime,false)},2000)
+setInterval(()=>{if(window.castPlayer)remember(false,window.castPlayer.time(),false);else if(!a.paused)remember(false,a.currentTime,false)},2000)
 setInterval(()=>{if(!a.paused)send('playback')},12000)
-function checkpoint(){if(!a.paused)remember(false)}
+function checkpoint(){if(window.castPlayer)remember(false,window.castPlayer.time());else if(!a.paused)remember(false)}
 window.addEventListener('pagehide',checkpoint)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()})
 function restore(){

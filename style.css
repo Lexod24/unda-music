@@ -307,3 +307,24 @@ output{text-align:right;color:var(--paper)}
  .installed #controls :is(#random,#repeat){width:34px;height:34px}
 }
 #controls :is(#random,#repeat){-webkit-tap-highlight-color:transparent;transition:transform .12s}
+#devices.on{background:#efd09d;color:#211b14}
+#targets button{width:100%;border:1px solid #e7c69650;color:var(--gold);border-radius:11px;background:#d6b5840a}
+#targets button:hover{background:#d6b58420}
+#targets small{line-height:1.55}
+#targets details{padding:14px 0;border-top:1px solid var(--hair)}
+#targets summary{font-size:15px;cursor:pointer}
+#targets details p{font-size:14px;margin:12px 0 0}
+#outState{color:var(--gold);overflow-wrap:anywhere}
+#outputs{overscroll-behavior:contain}
+@media(max-width:550px){
+ #devices{padding:7px}
+ header .line{gap:3px}
+ #account{padding:6px}
+}
+@media(max-width:375px){
+ #add svg{display:none}
+ #add{font-size:12px;padding:10px 8px}
+ .brand{gap:3px}
+ #devices,#account{padding:5px}
+}
+@media(max-width:340px){.brand strong svg{display:none}}

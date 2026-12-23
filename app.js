@@ -70,9 +70,10 @@ function render(){
  paintTrack(t,r);loadAlbum(t,r)
  let [pick,heart,remove]=r.querySelectorAll('button')
  decorateRow(r,t,pick,remove)
- pick.onclick=()=>{if(missing(t))return reconnect(t);if(tab!==2){queue=list.slice();resetShuffle()}select(t)}
+ pick.onclick=()=>{if(window.castPlayer)return window.castPlayer.jump(t);if(missing(t))return reconnect(t);if(tab!==2){queue=list.slice();resetShuffle()}select(t)}
  heart.onclick=()=>favorite(t)
  remove.onclick=async()=>{
+ if(window.castPlayer)return $('devices').click()
  if(tab===4&&activeList())return changeList(activeList(),t)
  if(!confirm('Elimini „'+t.name+'” din bibliotecă și playlisturi?'))return
  await write(t.id,t.id.startsWith('demo')?{id:t.id,deleted:true}:undefined)
@@ -94,10 +95,10 @@ function select(t,start=true,offset=0){
  $('duration').textContent=fmt(t.duration);$('seek').value=0;render()
  if(offset>0)a.currentTime=offset; if(start)resume()
 }
-function resume(){if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
-function move(n){for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(current)+i*n+queue.length)%queue.length];if(!missing(t))return select(t)}}
+function resume(){if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
+function move(n){if(window.castPlayer)return window.castPlayer.step(n);for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(current)+i*n+queue.length)%queue.length];if(!missing(t))return select(t)}}
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
-$('play').onclick=()=>a.paused?resume():a.pause()
+$('play').onclick=()=>window.castPlayer?window.castPlayer.toggle():a.paused?resume():a.pause()
 $('like').onclick=()=>current&&favorite(current)
 let repeatMode='off',orderedQueue=null
 function indicate(id,enabled,label){
@@ -109,6 +110,7 @@ function indicate(id,enabled,label){
 }
 function updateRepeat(){
  a.loop=repeatMode==='one'
+ window.castPlayer?.repeat()
  $('repeat').dataset.mode=repeatMode
  const label={off:'Repetare oprită',all:'Repetă toată lista',one:'Repetă piesa curentă'}[repeatMode]
  indicate('repeat',repeatMode!=='off',label)
@@ -139,29 +141,29 @@ $('random').onclick=()=>{
 resetShuffle();updateRepeat()
 $('vol').oninput=e=>a.volume=e.target.value
 $('seek').oninput=e=>seekTo(+e.target.value)
-function seekTo(t){if(isFinite(a.duration)){a.currentTime=Math.max(0,Math.min(t,a.duration));remember(false)}}
+function seekTo(t){if(window.castPlayer)return window.castPlayer.seek(t);if(isFinite(a.duration)){a.currentTime=Math.max(0,Math.min(t,a.duration));remember(false)}}
 function position(){
  if(ms?.setPositionState&&isFinite(a.duration)&&a.duration>0)ms.setPositionState({duration:a.duration,position:Math.min(a.currentTime,a.duration),playbackRate:a.playbackRate})
 }
 function bindPlayer(player){
 player.onplay=player.onpause=()=>{
- if(player!==a)return
+ if(player!==a||window.castPlayer)return
  $('play').innerHTML=a.paused?I.Play:I.Pause;$('play').ariaLabel=a.paused?'Redă':'Pauză'
  if(!a.paused)remember(true);else if(!a.ended&&a.currentTime>0)remember(false)
  document.body.classList.toggle('playing',!a.paused)
  if(ms)ms.playbackState=a.paused?'paused':'playing'
  position()
 }
-player.onseeked=()=>{position();if(player===a&&!restoring&&!a.paused)remember(false)}
-player.ontimeupdate=()=>{if(player!==a)return;$('elapsed').textContent=fmt(a.currentTime);$('seek').value=a.currentTime}
+player.onseeked=()=>{position();if(!window.castPlayer&&player===a&&!restoring&&!a.paused)remember(false)}
+player.ontimeupdate=()=>{if(player!==a||window.castPlayer)return;$('elapsed').textContent=fmt(a.currentTime);$('seek').value=a.currentTime}
 player.onloadedmetadata=()=>{
- if(player!==a)return
+ if(player!==a||window.castPlayer)return
  if(!current)return
  current.duration=a.duration;$('duration').textContent=fmt(a.duration);$('seek').max=isFinite(a.duration)?a.duration:0
  position();render()
 }
 player.onended=()=>{
- if(player!==a)return
+ if(player!==a||window.castPlayer)return
  if(repeatMode==='one'){a.currentTime=0;resume();return}
  const playable=t=>!missing(t)
  const next=queue.slice(queue.indexOf(current)+1).find(playable)
@@ -171,7 +173,7 @@ player.onended=()=>{
 }
 player.onerror=()=>player===a&&current&&message('Fișier inaccesibil sau format incompatibil.')
 }
-if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),seekforward:e=>seekTo(a.currentTime+(e.seekOffset||10)),seekbackward:e=>seekTo(a.currentTime-(e.seekOffset||10)),stop:()=>{a.pause();seekTo(0)}})){
+if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>window.castPlayer?window.castPlayer.pause():a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),seekforward:e=>seekTo((window.castPlayer?.time()??a.currentTime)+(e.seekOffset||10)),seekbackward:e=>seekTo((window.castPlayer?.time()??a.currentTime)-(e.seekOffset||10)),stop:()=>{if(window.castPlayer)return window.castPlayer.stop();a.pause();seekTo(0)}})){
  try{ms.setActionHandler(action,handler)}catch{}
 }
 $('query').oninput=render
@@ -294,7 +296,7 @@ function route(){
  if(!forceDirect&&(mode!=='Original'||!direct.captureStream)&&local){
  try{
  if(!graph){
- let ctx=new AudioContext()
+ let ctx=new AudioContext(window.undaSinkId?{sinkId:window.undaSinkId}:{})
  graph=graphFor(ctx,ctx.createMediaElementSource(processed))
  }
  // Keep a single audible output. Original bypasses all EQ and trim.
@@ -316,7 +318,7 @@ function route(){
  a=target;a.volume=old.volume;a.loop=old.loop
  }
  showMode()
- window.syncSpectrum?.(local)
+ window.syncSpectrum?.(local&&!window.airRouting)
 }
 function drawEqCurve(){
  const g=$('eqGraph'),filters=graph?.filters||[]
