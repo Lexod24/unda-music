@@ -1,5 +1,5 @@
-<!doctype html><html lang="ro" data-version="1.0.10"><meta charset=utf-8><title>Unda • Muzică</title>
-<meta name=viewport content="width=device-width, initial-scale=1"><meta name=theme-color content="#101113"><link rel=manifest href="app.webmanifest"><link rel=apple-touch-icon href="192.png">
+<!doctype html><html lang="ro" data-version="1.0.11"><meta charset=utf-8><title>Unda • Muzică</title>
+<meta name=viewport content="width=device-width, initial-scale=1"><meta name=theme-color content="#101113"><link rel=manifest href="app.webmanifest"><link rel=apple-touch-icon sizes="180x180" href="unda-180.png"><link rel=icon href="unda-192.png">
 <script src="viewport.js"></script><link rel="preload" href="dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
 <header><div class="brand"><strong><svg viewBox="0 0 56 40" width="48" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M 2.0 25.0 Q 11 7 19 19.0 T 32 17.0 T 49.0 12.0"/><path d="M 3.35 26.2 Q 11 9 19 20.4 T 32 18.4 T 50.35 13.2"/><path d="M 4.7 27.4 Q 11 11 19 21.8 T 32 19.8 T 51.7 14.4"/><path d="M 6.050000000000001 28.6 Q 11 13 19 23.2 T 32 21.2 T 53.05 15.6"/><path d="M 7.4 29.8 Q 11 15 19 24.6 T 32 22.6 T 54.4 16.8"/></svg>Unda</strong><button id=versionButton aria-label="Versiune și actualizări" title="Verifică actualizările"></button></div><div class=line><button id=devices aria-label="Dispozitive" aria-haspopup="dialog" title="Dispozitive"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 9V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6M3 12a9 9 0 0 1 9 9M3 16a5 5 0 0 1 5 5M3 20v1h1"/></svg><span class=hide>Dispozitive</span></button><button id=account aria-label="Cont și sincronizare"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></svg><span class=hide id=loginLabel>Cont</span></button><button class=primary id=add><i data-i=Plus></i> Adaugă muzică</button></div></header>
 <main><article><div id=artwork><img id=cover src=0.jpg alt="Coperta piesei"><canvas id=spectrum hidden role=img aria-label="Spectru audio în timp real, de la bas la înalte"></canvas><button id=switchView aria-pressed="false" aria-controls="spectrum"><i data-i=AudioLines></i><span>Spectru</span></button></div><div class=line><div class=title><h2 id=song></h2><p id=artist></p></div><button id=like aria-label=Favorite data-i=Heart></button></div>
@@ -13,12 +13,17 @@
 <dialog id=outputs aria-labelledby="outTitle"><div class=line><h2 id=outTitle>Dispozitive</h2><button aria-label=Închide onclick="this.closest('dialog').close()" data-i=X></button></div>
 <p id=outState role=status></p>
 <div id=targets>
+<label id=playOptions>Redare<select id=playScope><option value=queue>Continuă coada</option><option value=one>Doar piesa curentă</option></select></label>
+<div id=audioList></div>
+<button id=sink hidden>Alege altă ieșire audio</button>
+<button id=revealOutputs hidden>Arată ieșirile audio</button>
+<small id=permissionNote hidden>Browserul cere acces la microfon pentru a afișa numele ieșirilor. Unda închide accesul imediat, fără înregistrare.</small>
 <button id=air hidden>AirPlay</button>
 <small id=airInfo></small>
 <button id=routeBack hidden>Revino la redarea obișnuită</button>
-<button id=castGo hidden>Google Cast</button>
+<div class=receiverTitle>Chromecast și Google TV</div><button id=castGo hidden>Google Cast</button>
 <small id=castInfo></small>
-<button id=sink hidden>Alege ieșirea audio</button>
+
 <details><summary>Bluetooth și căști</summary><p>Asociază boxa sau căștile în setările Bluetooth ale dispozitivului. Selectează ieșirea audio în sistem și pornește muzica în Unda. Coada rămâne în player.</p></details>
 <details><summary>CarPlay și Android Auto</summary><p>Înainte să pornești la drum, conectează telefonul la mașină, alege sursa audio și pornește un playlist în Unda. Pentru fișiere locale poți folosi Bluetooth. Comenzile de pe volan depind de telefon și mașină. Versiunea web nu are o aplicație proprie pe ecranul mașinii.</p></details>
 </div>

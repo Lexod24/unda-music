@@ -12,10 +12,11 @@
   let u
   try{u=new URL(t.src,location.href)}catch{return null}
   if(u.protocol!=='https:'||u.username||u.password||/^(localhost|127\.|\[::1\])/.test(u.hostname))return null
+  if(/(^|\.)(icloud\.com|drive\.google\.com|1drv\.ms|onedrive\.live\.com|dropbox\.com)$/i.test(u.hostname)&&!u.searchParams.has('raw')&&u.searchParams.get('dl')!=='1'&&/^\/(iclouddrive|drive|file|s|scl|:|redir|open|$)/i.test(u.pathname))return null
   return u.href
  }
  function deviceStatus(){
-  $('devices').classList.toggle('on',!!window.castPlayer||connected())
+  $('devices').classList.toggle('on',!!window.castPlayer||connected()||!!window.undaSinkId)
   $('devices').title=window.castPlayer?'Google Cast':connected()?'AirPlay':'Dispozitive'
  }
  function refresh(){
@@ -28,15 +29,20 @@
   air.disabled=!current||missing(current)
   air.textContent=connected()?'Schimbă dispozitivul AirPlay':'AirPlay'
   $('routeBack').hidden=!window.airRouting||connected()
-  $('airInfo').textContent=supportsAir?'Folosește aceeași rețea Wi-Fi. Pentru AirPlay se dezactivează temporar egalizatorul și spectrul. Dacă fișierul local nu pornește pe receptor, alege AirPlay din Centrul de control.':'Pe iPhone sau Mac poți selecta AirPlay și din Centrul de control.'
-  cast.hidden=!supportsCast
+  $('airInfo').textContent=supportsAir?'Folosește aceeași rețea Wi-Fi. Pentru AirPlay se dezactivează temporar egalizatorul și spectrul. Dacă fișierul local nu pornește pe receptor, alege AirPlay din Centrul de control.':(ios||/Mac/.test(navigator.platform))?'AirPlay · În Centrul de control, deschide Sunet și alege receptorul. Pentru selectorul din Unda, folosește Safari.':''
+  $('airInfo').hidden=!$('airInfo').textContent
+  cast.hidden=!supportsCast||!urlFor(current)
+  $('playScope').disabled=busy
   cast.disabled=busy||!urlFor(current)||connected()
   cast.textContent=ready?'Alege dispozitivul Google Cast':'Activează Google Cast'
-  const allowed=queue.filter(urlFor).length
-  $('castInfo').textContent=!supportsCast?'Google Cast web necesită un browser compatibil, de exemplu Chrome pe Android sau calculator. Pe iPhone folosește AirPlay.':!urlFor(current)?'Pentru Cast selectează o piesă cu link HTTPS accesibil de pe receptor. Pentru fișiere locale folosește Bluetooth sau funcția de transmitere a filei din Chrome pe calculator.':'Se pot trimite '+allowed+' din '+queue.length+' piese. Receptorul primește linkurile audio HTTPS, inclusiv parametrii lor. Alege doar un dispozitiv de încredere. Fișierele locale sunt omise. Activarea încarcă serviciul Google Cast.'
-  sink.hidden=!canChoose
+  const allowed=window.singleTrack?1:queue.filter(urlFor).length
+  const mobile=/Android/i.test(navigator.userAgent)
+  const guide=ios?'Pe iPhone și iPad, Google Cast nu este disponibil în aplicația web. Folosește AirPlay sau Bluetooth.':mobile?'Pe Android, alege receptorul în Google Home și transmite sunetul sau ecranul dispozitivului.':'Pe calculator deschide Unda în Chrome. În meniul ⋮ alege Transmite, salvează și distribuie → Transmite → Surse → Transmite fila. Alege televizorul din aceeași rețea Wi-Fi.'
+  $('castInfo').textContent=!current?'Selectează o piesă.':!urlFor(current)?(current.file?'Fișier importat, inclusiv din cloud. ':'Este necesar un link audio direct. ')+guide:!supportsCast?guide:(window.singleTrack?'Se trimite doar linkul piesei curente.':'Se pot trimite '+allowed+' din '+queue.length+' linkuri HTTPS.')+' Linkurile includ parametrii lor. Alege un receptor de încredere, cu acces direct la fișiere. Activarea încarcă Google Cast.'
+  sink.hidden=!canChoose||connected()
+  scan()
  }
- $('devices').onclick=()=>{refresh();panel.showModal()}
+ $('devices').onclick=()=>{panel.showModal();refresh()}
  function switchAir(enable){
   if(enable===!!window.airRouting)return
   const src=a.src,at=a.currentTime,playing=!a.paused,old=a
@@ -58,21 +64,86 @@
   }catch{switchAir(false);refresh();announce('Deschide AirPlay din Centrul de control.')}
  }
  $('routeBack').onclick=()=>{switchAir(false);refresh()}
+ function applyScope(){
+  window.singleTrack=$('playScope').value==='one'
+  $('repeat').disabled=window.singleTrack
+  updateRepeat()
+ }
+ $('playScope').onchange=()=>{applyScope();refresh()}
  direct.addEventListener('webkitcurrentplaybacktargetiswirelesschanged',()=>{
   if(!connected())switchAir(false)
   refresh()
   if(connected())panel.close()
  })
+ const md=navigator.mediaDevices,list=$('audioList'),reveal=$('revealOutputs')
+ let scanning=0,routing=false,lastLabel=''
+ async function scan(){
+  const rev=++scanning
+  if(!panel.open||window.castPlayer)return
+  const usable=!!(direct.setSinkId&&md?.enumerateDevices&&!connected()&&(graph?graph.ctx.setSinkId:window.AudioContext?.prototype.setSinkId))
+  let entries=[]
+  try{if(usable)entries=(await md.enumerateDevices()).filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default')}catch{}
+  if(rev!==scanning||!panel.open)return
+  list.replaceChildren()
+  reveal.hidden=$('permissionNote').hidden=!usable||canChoose||!md?.getUserMedia||!window.chrome||entries.some(d=>d.label)
+  if(!usable)return
+  const selected=window.undaSinkId||''
+  const names=new Map([['','Ieșirea sistemului']])
+  for(const d of entries)names.set(d.deviceId,d.label||'Ieșire audio '+names.size)
+  if(selected&&!names.has(selected))names.set(selected,lastLabel||'Ieșire aleasă')
+  for(const [id,label] of names){
+   const b=document.createElement('button')
+   b.textContent=label;b.setAttribute('aria-pressed',String(selected===id))
+   b.onclick=()=>choose(id,label)
+   list.append(b)
+  }
+  if(selected)announce('Ieșire audio · '+names.get(selected))
+ }
+ async function choose(id,label){
+  if(routing||connected()||window.castPlayer)return
+  routing=true
+  const previousId=window.undaSinkId||''
+  try{
+   if(graph&&!graph.ctx.setSinkId)throw Error()
+   await direct.setSinkId(id)
+   if(graph)await graph.ctx.setSinkId(id)
+   window.undaSinkId=id;lastLabel=label
+   deviceStatus();scan()
+   announce('Ieșire audio · '+label)
+  }catch{
+   if(direct.sinkId!==previousId)await direct.setSinkId(previousId).catch(()=>{})
+   announce('Ieșire indisponibilă. Verifică dispozitivul în setările audio.')
+  }finally{routing=false}
+ }
  sink.onclick=async()=>{
   try{
-   const result=await navigator.mediaDevices.selectAudioOutput()
-   if(a===processed&&!graph.ctx.setSinkId){announce('Alege ieșirea audio în setările sistemului.');return}
-   await direct.setSinkId(result.deviceId)
-   if(graph?.ctx.setSinkId)await graph.ctx.setSinkId(result.deviceId)
-   window.undaSinkId=result.deviceId
-   announce('Ieșire audio · '+(result.label||'Dispozitiv selectat'))
-  }catch{announce('Nu s-a schimbat ieșirea. Poți alege dispozitivul în setările sistemului.')}
+   const result=await md.selectAudioOutput()
+   await choose(result.deviceId,result.label||'Dispozitiv selectat')
+  }catch{announce('Ieșirea audio a rămas neschimbată.')}
  }
+ reveal.onclick=async()=>{
+  reveal.disabled=true
+  try{
+   const stream=await md.getUserMedia({audio:true,video:false})
+   stream.getTracks().forEach(t=>t.stop())
+   await scan()
+   announce(list.children.length>1?'Alege o ieșire audio':'Browserul oferă doar ieșirea sistemului.')
+  }catch{announce('Acces indisponibil. Alege ieșirea în setările sistemului.')}
+  finally{reveal.disabled=false}
+ }
+ md?.addEventListener?.('devicechange',async()=>{
+  const id=window.undaSinkId
+  if(id&&md.enumerateDevices){
+   const all=await md.enumerateDevices().catch(()=>null)
+   if(all&&id===window.undaSinkId&&!all.some(d=>d.deviceId===id&&d.kind==='audiooutput')){
+    if(!a.paused)a.pause()
+    await choose('','Ieșirea sistemului')
+    message('Ieșirea audio s-a deconectat. Verifică volumul înainte de redare.')
+    return
+   }
+  }
+  scan()
+ })
  function activate(){
   busy=true;cast.disabled=true
   announce('Se pregătește Google Cast…')
@@ -98,7 +169,7 @@
   script.onerror=()=>{script.remove();finish(false)}
   document.head.append(script)
  }
- const repeatType=()=>chrome.cast.media.RepeatMode[{off:'OFF',one:'SINGLE',all:'ALL'}[repeatMode]]
+ const repeatType=()=>chrome.cast.media.RepeatMode[{off:'OFF',one:'SINGLE',all:'ALL'}[window.singleTrack?'off':repeatMode]]
  function requestQueue(items,index){
   const m=chrome.cast.media
   const types={mp3:'audio/mpeg',flac:'audio/flac',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',opus:'audio/ogg',webm:'audio/webm',m3u8:'application/x-mpegURL'}
@@ -123,9 +194,9 @@
  cast.onclick=()=>{
   if(!ready)return activate()
   if(!urlFor(current)||busy)return
-  busy=true;cast.disabled=true
+  busy=true;cast.disabled=true;$('playScope').disabled=true
   chrome.cast.requestSession(session=>{
-   const items=queue.filter(urlFor),index=items.indexOf(current)
+   const items=window.singleTrack?[current]:queue.filter(urlFor),index=items.indexOf(current)
    if(index<0)return failure()
    const at=a.currentTime,playing=!a.paused
    const failed=()=>{failure();if(playing&&current===items[index])resume()}
@@ -157,6 +228,7 @@
    queue=savedQueue.filter(t=>tracks.includes(t))
    if(!queue.includes(current))queue=tracks.slice()
    for(const id of ['add','random','sound','switchView','vol'])$(id).disabled=false
+   $('next').disabled=$('prev').disabled=false
    $('play').innerHTML=I.Play;$('play').ariaLabel='Redă'
    remember(false,position)
    select(queue.includes(current)?current:queue[0],false,position)
@@ -187,7 +259,7 @@
   const remote=window.castPlayer={
    name,time,savedQueue,seek,play:()=>media.play(null,noop,warn),pause:()=>media.pause(null,noop,warn),
    toggle:()=>paused()?remote.play():remote.pause(),
-   step:n=>n>0?media.queueNext(noop,warn):media.queuePrev(noop,warn),
+   step:n=>window.singleTrack?undefined:n>0?media.queueNext(noop,warn):media.queuePrev(noop,warn),
    repeat:()=>media.queueSetRepeatMode(repeatType(),noop,warn),
    jump:t=>{
     const i=items.indexOf(t)
@@ -201,6 +273,7 @@
   window.syncSpectrum(false)
   for(const id of ['add','random','sound','switchView','vol'])$(id).disabled=true
   $('quality').textContent='Google Cast · '+name
+  $('next').disabled=$('prev').disabled=!!window.singleTrack
   $('castStop').onclick=remote.stop
   listener=alive=>{if(!alive){finish();return}paint()}
   media.addUpdateListener(listener)

@@ -328,3 +328,12 @@ output{text-align:right;color:var(--paper)}
  #devices,#account{padding:5px}
 }
 @media(max-width:340px){.brand strong svg{display:none}}
+#audioList{display:grid;gap:6px;margin-bottom:10px}
+#targets #audioList button{padding:12px 14px;min-height:48px;justify-content:space-between;text-align:left;overflow-wrap:anywhere;color:var(--paper);background:#ffffff04;border-color:var(--hair)}
+#targets #audioList button[aria-pressed=true]{color:var(--gold);background:#e7c6960d;border-color:#e7c69666}
+#audioList button[aria-pressed=true]:after{content:"✓";margin-left:10px}
+.receiverTitle{border-top:1px solid var(--hair);padding:16px 0 6px;margin-top:16px}
+#targets>button{padding:10px 12px;margin:6px 0}
+#targets small{display:block;margin:8px 0 16px}
+#playOptions{justify-content:space-between;gap:6px;margin:12px 0 4px;flex-wrap:wrap}
+#playScope{padding:9px 6px;border-radius:9px;border:1px solid var(--hair);background:var(--surface);font:inherit;font-size:16px;color:var(--gold);max-width:100%}

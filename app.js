@@ -109,11 +109,12 @@ function indicate(id,enabled,label){
  el.title=label
 }
 function updateRepeat(){
- a.loop=repeatMode==='one'
+ const effective=window.singleTrack?'off':repeatMode
+ a.loop=effective==='one'
  window.castPlayer?.repeat()
- $('repeat').dataset.mode=repeatMode
- const label={off:'Repetare oprită',all:'Repetă toată lista',one:'Repetă piesa curentă'}[repeatMode]
- indicate('repeat',repeatMode!=='off',label)
+ $('repeat').dataset.mode=effective
+ const label={off:'Repetare oprită',all:'Repetă toată lista',one:'Repetă piesa curentă'}[effective]
+ indicate('repeat',effective!=='off',label)
 }
 function resetShuffle(){
  orderedQueue=null
@@ -164,6 +165,7 @@ player.onloadedmetadata=()=>{
 }
 player.onended=()=>{
  if(player!==a||window.castPlayer)return
+ if(window.singleTrack){remember(false,0);return}
  if(repeatMode==='one'){a.currentTime=0;resume();return}
  const playable=t=>!missing(t)
  const next=queue.slice(queue.indexOf(current)+1).find(playable)
