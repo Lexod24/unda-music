@@ -33,7 +33,8 @@
   pen.fillStyle='#cec3b1';pen.textAlign='left'
   pen.fillText('Spectru',pad,w*.098)
   pen.textAlign='right';pen.fillStyle='#c2b6a4'
-  pen.fillText(playing?(analyser?analyser.context.sampleRate/1000+' kHz':'Hz'):'Pauză',w-pad,w*.098)
+  const caption=playing?sourceRateLabel:'Pauză'
+  if(caption)pen.fillText(caption,w-pad,w*.098)
   const toX=f=>pad+Math.log(f/low)/Math.log(ratio)*step*count
   pen.fillStyle='#ffffff0b'
   for(let i=0;i<5;i++)pen.fillRect(pad,top+(baseline-top)*i/4,w-2*pad,.8)

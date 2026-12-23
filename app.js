@@ -364,14 +364,20 @@ function applyMode(name){
 }
 $('sound').onclick=()=>$('settings').showModal()
 $('reset').onclick=()=>{presets.Manual=[0,0,0,0,0];applyMode('Original')}
+let sourceRateLabel='',descriptionId=0
 function describe(t){
- const set=s=>{if(t===current)$('spec').textContent=$('quality').textContent=s}
+ const id=++descriptionId
+ const set=(s,hz)=>{
+  if(id!==descriptionId||t!==current)return
+  sourceRateLabel=Number.isFinite(hz)&&hz>0?String(hz/1000).replace('.',',')+' kHz · Sursă':''
+  $('spec').textContent=$('quality').textContent=s
+ }
  if(!t)return set('Fără sursă')
- if(t.id.startsWith('demo'))return set('FLAC · 16 biți · 48 kHz · Stereo')
+ if(t.id.startsWith('demo'))return set('FLAC · 16 biți · 48 kHz · Stereo',48000)
  if(missing(t))return set('Sursă de reconectat')
  if(!t.file)return set('Link extern')
  set('Analiză audio…')
- readFormat(t.file).then(f=>set([f.codec||f.container,f.lossless&&f.bitsPerSample&&f.bitsPerSample+' biți',f.sampleRate&&f.sampleRate/1000+' kHz',!f.lossless&&f.bitrate&&Math.round(f.bitrate/1000)+' kbps',f.numberOfChannels===2?'Stereo':f.numberOfChannels===1?'Mono':''].filter(Boolean).join(' · ')||'Format necunoscut')).catch(()=>set('Format necunoscut'))
+ readFormat(t.file).then(f=>set([f.codec||f.container,f.lossless&&f.bitsPerSample&&f.bitsPerSample+' biți',f.sampleRate&&f.sampleRate/1000+' kHz',!f.lossless&&f.bitrate&&Math.round(f.bitrate/1000)+' kbps',f.numberOfChannels===2?'Stereo':f.numberOfChannels===1?'Mono':''].filter(Boolean).join(' · ')||'Format necunoscut',f.sampleRate)).catch(()=>set('Format necunoscut'))
 }
 
 bindPlayer(direct);bindPlayer(processed);boot()
