@@ -1,0 +1,215 @@
+let cloud,userId='',state={},prefix='',chosen='',restoring=false,connected=false
+const keyOf=t=>t.key||t.id, missing=t=>!t.file&&!t.src
+const findTrack=k=>tracks.find(t=>keyOf(t)===k)
+const resolveKeys=keys=>Array.isArray(keys)?keys.map(findTrack).filter(Boolean):[]
+const getData=id=>state[id]?.value
+const playlists=()=>Object.keys(state).filter(k=>k.startsWith('p_')&&getData(k)?.name)
+const activeList=()=>getData(chosen)
+const statusText=text=>$('syncStatus').textContent=text
+function storeRecord(id,record){
+ state[id]=record
+ try{localStorage.setItem(prefix+id,JSON.stringify(record))}catch{message('Stocare plină. Progresul poate fi pierdut.')}
+}
+function send(id){
+ const r=state[id]
+ if(!connected||!r?.dirty)return
+ cloud.send(id,{changed:r.changed,payload:JSON.stringify(r.value)}).then(()=>{
+ if(state[id]===r)storeRecord(id,{...r,dirty:false})
+ }).catch(()=>statusText('Modificări nesincronizate. Verifică accesul și conexiunea.'))
+}
+function put(id,value,immediate=true){
+ storeRecord(id,{value,changed:Math.max(Date.now(),(state[id]?.changed||0)+1),dirty:!!userId})
+ if(immediate)send(id)
+}
+function publishTrack(t){
+ if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link})
+}
+function forget(t){
+ const prev=getData('playback')
+ if(prev){const k=keyOf(t);put('playback',{...prev,queue:prev.queue.filter(x=>x!==k),recent:prev.recent.filter(x=>x!==k),...(prev.track===k?{track:'',seconds:0}:{})})}
+ if(userId)put('t_'+keyOf(t),null)
+ for(const id of playlists()){
+ const list=getData(id)
+ if(list.keys.includes(keyOf(t)))put(id,{...list,keys:list.keys.filter(k=>k!==keyOf(t))})
+ }
+}
+function remember(played,seconds=a.currentTime,immediate=true){
+ if(!current||missing(current)||restoring||!isFinite(seconds))return
+ const k=keyOf(current),old=getData('playback')?.recent||[]
+ const recent=played?[k,...old.filter(x=>x!==k)].slice(0,60):old
+ put('playback',{track:k,seconds,queue:queue.map(keyOf).slice(0,3000),recent},immediate)
+ if(tab===3&&played)render()
+}
+setInterval(()=>{if(!a.paused)remember(false,a.currentTime,false)},2000)
+setInterval(()=>{if(!a.paused)send('playback')},12000)
+function checkpoint(){if(!a.paused)remember(false)}
+window.addEventListener('pagehide',checkpoint)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()})
+function restore(){
+ let last=getData('playback')
+ queue=resolveKeys(last?.queue)
+ if(!queue.length)queue=tracks.slice()
+ let t=findTrack(last?.track)||queue[0]
+ if(t&&!queue.includes(t))queue.unshift(t)
+ restoring=true
+ select(t,false,t&&last?.track===keyOf(t)?Number(last.seconds)||0:0)
+ restoring=false
+}
+function viewTracks(){
+ if(tab===2)return queue.slice(queue.indexOf(current)+1)
+ if(tab===3)return resolveKeys(getData('playback')?.recent)
+ if(tab===4)return resolveKeys(activeList()?.keys)
+ return tracks
+}
+function button(parent,text,action,style=''){
+ const b=document.createElement('button');b.textContent=text;b.className=style;b.onclick=action;parent.append(b);return b
+}
+function drawTools(){
+ const box=$('toolbar');box.replaceChildren()
+ if(tab!==4)return
+ if(!activeList())chosen=''
+ if(!chosen){
+ button(box,'+ Playlist nou',()=>editList(),'accent')
+ for(const id of playlists()){
+ const l=getData(id);button(box,l.name+' · '+l.keys.length,()=>{chosen=id;$('query').value='';render()},'plbutton')
+ }
+ }else{
+ const l=activeList()
+ button(box,'‹ Liste',()=>{chosen='';render()})
+ const title=document.createElement('b');title.textContent=l.name;box.append(title)
+ button(box,'Adaugă piese',()=>tabs[0].click(),'accent')
+ button(box,'Redenumește',()=>editList(null,chosen))
+ button(box,'Șterge',()=>{if(confirm('Ștergi playlistul? Piesele rămân în bibliotecă.')){put(chosen,null);chosen='';render()}})
+ }
+}
+function changeList(list,t,id=chosen){
+ const key=keyOf(t)
+ put(id,{...list,keys:list.keys.includes(key)?list.keys.filter(k=>k!==key):[...list.keys,key]})
+ render()
+}
+function editList(t,id){
+ const box=$('choices');box.replaceChildren()
+ $('pickTitle').textContent=id?'Redenumește':t?'Adaugă în playlist':'Playlist nou'
+ if(t)for(let k of playlists()){
+ let l=getData(k)
+ button(box,l.name+(l.keys.includes(keyOf(t))?'  ✓':'  +'),()=>{changeList(l,t,k);$('picker').close()})
+ }
+ $('listName').value=id?getData(id).name:''
+ $('createList').textContent=id?'Salvează':'Creează playlist'
+ $('listForm').onsubmit=e=>{
+ e.preventDefault();let name=$('listName').value.trim();if(!name)return
+ let k=id||'p_'+crypto.randomUUID()
+ put(k,{name,keys:id?getData(id).keys:t?[keyOf(t)]:[]})
+ $('picker').close()
+ if(!t){chosen=k;tabs[4].click()}else render()
+ }
+ $('picker').showModal()
+}
+function decorateRow(r,t,pick,remove){
+ const b=button(r,'',()=>editList(t));b.innerHTML=I.Plus;b.ariaLabel='Adaugă în playlist';r.insertBefore(b,remove)
+ if(tab===4){remove.innerHTML=I.X;remove.ariaLabel='Scoate din playlist'}
+ if(missing(t)){r.classList.add('missing');pick.querySelector('small').textContent='Reconectează'}
+}
+function reconnect(t){
+ const modal=$('relink')
+ $('missingName').textContent=t.name;$('linkError').textContent=''
+ $('newLink').hidden=!t.link;$('newFile').hidden=!!t.link;$('newFile').value='';$('newLink').reset()
+ async function attach(data){
+ try{
+ const updated={...t,...data,source:t.link?'Link reconectat':'Import local'}
+ await write(t.id,updated);Object.assign(t,updated);modal.close()
+ if(current===t)select(t,false,getData('playback')?.track===keyOf(t)?getData('playback').seconds:0)
+ render()
+ }catch{$('linkError').textContent='Fișierul nu a putut fi salvat.'}
+ }
+ $('newFile').onchange=e=>{const file=e.target.files[0];if(file)attach({file})}
+ $('newLink').onsubmit=e=>{e.preventDefault();let url=new URL(e.target.elements[0].value);if(url.protocol==='https:')attach({src:url.href});else $('linkError').textContent='Folosește HTTPS.'}
+ modal.showModal()
+}
+async function applyTrack(id,v){
+ const key=id.slice(2),t=findTrack(key)
+ if(v===null){
+ if(t){
+ tracks=tracks.filter(x=>x!==t);queue=queue.filter(x=>x!==t)
+ await write(t.id,t.id.startsWith('demo')?{id:t.id,deleted:true}:undefined)
+ }
+ return
+ }
+ if(!v||typeof v.name!=='string'||!Number.isInteger(v.art)||v.art<0||v.art>3)return
+ const target=t||{id:'remote:'+key,key,source:'De reconectat',date:Date.now()}
+ Object.assign(target,{name:v.name,art:v.art,like:!!v.like,link:!!v.link})
+ if(!t){tracks.unshift(target);if(!getData('playback'))queue.unshift(target)}
+ await write(target.id,target)
+}
+async function receive(entries){
+ let refresh=false
+ const remote=new Map(entries)
+ for(const [id,r] of entries){
+ if(state[id]?.changed>=r.changed)continue
+ let value
+ try{value=JSON.parse(r.payload)}catch{continue}
+ if(id.startsWith('p_')&&value!==null&&(!Array.isArray(value?.keys)||typeof value.name!=='string'))continue
+ if(id==='playback'&&(!Array.isArray(value?.recent)||!Array.isArray(value.queue)||!Number.isFinite(value.seconds)))continue
+ storeRecord(id,{changed:r.changed,value})
+ if(id.startsWith('t_'))await applyTrack(id,value)
+ if(id==='playback')refresh=true
+ }
+ connected=true
+ for(const [id,r] of Object.entries(state))if(r.dirty&&(!remote.has(id)||remote.get(id).changed<r.changed))send(id)
+ if((refresh&&a.paused)||(current&&!tracks.includes(current)))restore()
+ else render()
+ statusText('Sincronizare activă • '+(cloud.user.email||'Cont conectat'))
+}
+async function startLibrary(){
+ prefix='unda.v2.'+(userId||'guest')+'.'
+ for(let i=0;i<localStorage.length;i++){
+ const key=localStorage.key(i)
+ if(key.startsWith(prefix))try{state[key.slice(prefix.length)]=JSON.parse(localStorage.getItem(key))}catch{}
+ }
+ for(let t of tracks)if(!t.id.startsWith('demo')&&!t.key){t.key=crypto.randomUUID();await write(t.id,t)}
+ restore()
+ if(userId){
+ let chain=Promise.resolve()
+ cloud.listen(entries=>{chain=chain.then(()=>receive(entries)).catch(()=>statusText('Biblioteca nu s-a putut actualiza.'))},()=>statusText('Sincronizare indisponibilă. Verifică regulile Firestore.'))
+ }
+}
+async function copyGuest(){
+ if(!confirm('Copiază piesele și listele locale în cont? Titlurile și listele se vor sincroniza.'))return
+ try{
+ const op=indexedDB.open('unda',1);op.onupgradeneeded=()=>op.result.createObjectStore('data');const guest=await request(op)
+ if(guest.objectStoreNames.contains('data')){
+ const items=await readLibrary(guest)
+ for(let t of items.filter(x=>x.id&&!x.deleted)){
+ if(!t.key&&!t.id.startsWith('demo'))continue
+ const existing=findTrack(keyOf(t))
+ if(existing&&!missing(existing)&&!t.id.startsWith('demo'))continue
+ if(existing){Object.assign(existing,{file:t.file,src:t.src,like:existing.like||t.like,source:t.source});t=existing}
+ else{if(!t.id.startsWith('demo')){t.link=t.id.startsWith('url:');t.id='remote:'+t.key}tracks.push(t)}
+ await write(t.id,t);publishTrack(t)
+ }
+ }
+ guest.close()
+ for(const k of Object.keys(localStorage).filter(k=>k.startsWith('unda.v2.guest.p_'))){
+ const id=k.slice('unda.v2.guest.'.length),l=JSON.parse(localStorage.getItem(k)).value
+ if(l&&!state[id])put(id,l)
+ }
+ const prev=JSON.parse(localStorage.getItem('unda.v2.guest.playback')||'null')?.value
+ if(prev&&!getData('playback'))put('playback',prev)
+ if(a.paused)restore();else render()
+ $('profileBox').close();message('Biblioteca locală a fost copiată.')
+ }catch{statusText('Import incomplet. Verifică spațiul local.')}
+}
+async function boot(){
+ $('account').onclick=()=>$('profileBox').showModal()
+ if(window.undaConfig)try{cloud=await openCloud(window.undaConfig);userId=cloud.user?.uid||''}catch{statusText('Nu am putut deschide contul. Modul local rămâne disponibil.')}
+ for(let provider of ['google','apple']){
+ $(provider).hidden=!!userId||!cloud
+ $(provider).onclick=()=>cloud.login(provider).catch(e=>statusText('Conectare nereușită • '+e.code))
+ }
+ $('copyLocal').hidden=$('logout').hidden=!userId
+ if(userId){
+ $('loginLabel').textContent='Contul meu';$('identity').textContent=cloud.user.displayName||'Cont Unda'
+ statusText('Se verifică sincronizarea…');$('logout').onclick=()=>cloud.logout();$('copyLocal').onclick=copyGuest
+ }else if(cloud)statusText('Conectează-te pentru a sincroniza biblioteca.')
+ await init()
+}
