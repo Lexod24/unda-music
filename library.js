@@ -46,6 +46,7 @@ function checkpoint(){if(!a.paused)remember(false)}
 window.addEventListener('pagehide',checkpoint)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()})
 function restore(){
+ resetShuffle()
  let last=getData('playback')
  queue=resolveKeys(last?.queue)
  if(!queue.length)queue=tracks.slice()

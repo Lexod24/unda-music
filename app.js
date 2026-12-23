@@ -70,7 +70,7 @@ function render(){
  paintTrack(t,r);loadAlbum(t,r)
  let [pick,heart,remove]=r.querySelectorAll('button')
  decorateRow(r,t,pick,remove)
- pick.onclick=()=>{if(missing(t))return reconnect(t);if(tab!==2){queue=list.slice();$('random').classList.remove('on')}select(t)}
+ pick.onclick=()=>{if(missing(t))return reconnect(t);if(tab!==2){queue=list.slice();resetShuffle()}select(t)}
  heart.onclick=()=>favorite(t)
  remove.onclick=async()=>{
  if(tab===4&&activeList())return changeList(activeList(),t)
@@ -99,16 +99,44 @@ function move(n){for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(cur
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
 $('play').onclick=()=>a.paused?resume():a.pause()
 $('like').onclick=()=>current&&favorite(current)
-$('repeat').onclick=()=>{$('repeat').classList.toggle('on',a.loop=!a.loop)}
+let repeatMode='off',orderedQueue=null
+function indicate(id,enabled,label){
+ const el=$(id)
+ el.classList.toggle('on',enabled)
+ el.setAttribute('aria-pressed',String(enabled))
+ el.setAttribute('aria-label',label)
+ el.title=label
+}
+function updateRepeat(){
+ a.loop=repeatMode==='one'
+ $('repeat').dataset.mode=repeatMode
+ const label={off:'Repetare oprită',all:'Repetă toată lista',one:'Repetă piesa curentă'}[repeatMode]
+ indicate('repeat',repeatMode!=='off',label)
+}
+function resetShuffle(){
+ orderedQueue=null
+ indicate('random',false,'Redare aleatorie oprită')
+}
+$('repeat').onclick=()=>{
+ repeatMode={off:'all',all:'one',one:'off'}[repeatMode]
+ updateRepeat()
+}
 $('random').onclick=()=>{
  if(!current)return
- if($('random').classList.toggle('on')){
- let rest=queue.filter(t=>t!==current)
- for(let i=rest.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
- queue=[current,...rest]
- }else queue=tracks.filter(t=>queue.includes(t))
+ if(!orderedQueue){
+  orderedQueue=queue.slice()
+  const rest=queue.filter(t=>t!==current)
+  for(let i=rest.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+  queue=[current,...rest]
+  indicate('random',true,'Redare aleatorie activă')
+ }else{
+  const available=new Set(queue),before=new Set(orderedQueue)
+  queue=orderedQueue.filter(t=>available.has(t)).concat(queue.filter(t=>!before.has(t)))
+  resetShuffle()
+ }
  render()
 }
+resetShuffle();updateRepeat()
 $('vol').oninput=e=>a.volume=e.target.value
 $('seek').oninput=e=>seekTo(+e.target.value)
 function seekTo(t){if(isFinite(a.duration)){a.currentTime=Math.max(0,Math.min(t,a.duration));remember(false)}}
@@ -132,7 +160,15 @@ player.onloadedmetadata=()=>{
  current.duration=a.duration;$('duration').textContent=fmt(a.duration);$('seek').max=isFinite(a.duration)?a.duration:0
  position();render()
 }
-player.onended=()=>{if(player!==a)return;const next=queue.slice(queue.indexOf(current)+1).find(t=>!missing(t));if(next)select(next);else remember(false,0)}
+player.onended=()=>{
+ if(player!==a)return
+ if(repeatMode==='one'){a.currentTime=0;resume();return}
+ const playable=t=>!missing(t)
+ const next=queue.slice(queue.indexOf(current)+1).find(playable)
+ if(next)select(next)
+ else if(repeatMode==='all'&&queue.some(playable))select(queue.find(playable))
+ else remember(false,0)
+}
 player.onerror=()=>player===a&&current&&message('Fișier inaccesibil sau format incompatibil.')
 }
 if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),seekforward:e=>seekTo(a.currentTime+(e.seekOffset||10)),seekbackward:e=>seekTo(a.currentTime-(e.seekOffset||10)),stop:()=>{a.pause();seekTo(0)}})){
