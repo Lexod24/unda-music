@@ -229,13 +229,7 @@ async function deleteAccount(){
 }
 async function boot(){
  $('account').onclick=()=>$('profileBox').showModal()
- let taps=0,tapped=0
- $('profileBox').querySelector('h2').onclick=()=>{
-  taps=Date.now()-tapped<1500?taps+1:1;tapped=Date.now()
-  if(taps<5||userId)return
-  taps=0;try{if(localStorage.undaAccount==='1')localStorage.removeItem('undaAccount');else localStorage.undaAccount='1'}catch{return}
-  checkpoint();location.reload()
- }
+ try{localStorage.removeItem('undaAccount')}catch{}
  if(window.undaConfig)try{cloud=await openCloud(window.undaConfig);userId=cloud.user?.uid||''}catch{statusText('Nu am putut deschide contul. Modul local rămâne disponibil.')}
  for(let provider of ['google','facebook','apple']){
  $(provider).hidden=!!userId||!cloud||!(window.undaConfig.providers||['google']).includes(provider)
