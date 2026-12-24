@@ -1,6 +1,6 @@
 ;(()=>{
 const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Urmează','Sunet','Aspect','Backup'],views={}
-const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal']
+const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal','LED','Curcubeu','Cascadă','Pulsație','Particule','Stereo']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
 const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5],virtualBass:[0,100]}
 const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],virtualBass:0,crossfeed:false,awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
@@ -522,7 +522,8 @@ function ambient(){
 }
 $('cover').addEventListener('load',ambient)
 if($('cover').complete&&$('cover').naturalWidth)ambient()
-window.undaStyle=cfg
+window.undaStyle=cfg;window.spectrumStyles=styles
+window.setSpectrumStyle=v=>{if(!styles.includes(v))return;cfg.style=v;persist();window.dispatchEvent(new Event('spectrumstyle'));window.repaintSpectrum?.()}
 window.privateMode=cfg.private
 function appearance(){
  const refresh=()=>{persist();paint()}
@@ -531,7 +532,8 @@ function appearance(){
  check('Negru OLED','oled',paint)
  check('Mod de noapte','night',paint)
  title('Spectru')
- choice('Stil',styles,cfg.style,v=>{cfg.style=v;refresh()})
+ choice('Stil',styles,cfg.style,v=>{window.setSpectrumStyle(v);refresh()})
+ act('Vezi toate modelele',()=>{window.openStyles();close()})
  range('Sensibilitate',.5,2,cfg.sensitivity,v=>{cfg.sensitivity=v;refresh()},'×',.1)
  range('Viteză de cădere',.3,3,cfg.decay,v=>{cfg.decay=v;refresh()},'×',.1)
  range('Intensitatea luminii',0,1.5,cfg.glow,v=>{cfg.glow=v;refresh()},'×',.1)

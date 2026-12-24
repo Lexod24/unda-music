@@ -215,6 +215,8 @@ async function wave(){
   if(!Array.isArray(bars)){
    // Let playback start first.
    await new Promise(r=>setTimeout(r,1200));if(!alive())return
+   // Decoding waits for the screen: it needs memory, and nobody sees the drawing.
+   if(document.hidden){waveTrack=null;return}
    bars=await peaksOf(t,alive)
    if(bars&&db&&tracks.includes(t))await write(key,{wave:bars})
   }
@@ -222,6 +224,7 @@ async function wave(){
  }catch{}
 }
 for(const p of [direct,processed,spare])p.addEventListener('loadedmetadata',()=>{if(p===a)wave()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&current&&waveTrack!==current)wave()})
 new MutationObserver(()=>{if(waveTrack!==current){waveTrack=null;wave()}}).observe($('song'),{childList:true})
 
 // --- Sleep timer: one tap in the player opens it, one more starts it

@@ -567,3 +567,16 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 #keepTone{display:flex;gap:8px;margin-top:14px}
 #keepTone input{margin:0;flex:1;min-width:0}
 #keepTone button{width:auto;margin:0;white-space:nowrap}
+/* Spectrum styles */
+#spectrum{cursor:pointer}
+#styleView{position:absolute;left:14px;bottom:14px;min-height:38px;padding:8px 15px;backdrop-filter:blur(16px);background:#111216ae;border:1px solid #fff3;font-size:13px;font-weight:390;max-width:48%}
+#styleView[hidden]{display:none}
+#styleView span:after{content:' ▾';color:var(--gold)}
+#styleGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#styleGrid button{display:block;padding:0 0 9px;border:1px solid var(--hair);border-radius:14px;background:#ffffff08;overflow:hidden;font-size:13px;min-height:44px}
+#styleGrid canvas{display:block;width:100%;aspect-ratio:1;margin-bottom:8px}
+#styleGrid [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+@media(max-height:650px){#styleView{bottom:6px;left:6px;min-height:32px;padding:5px 10px}}
+@media(max-width:760px) and (orientation:portrait){body[data-page=player] #styleView{left:10px;bottom:10px;padding:7px 12px}}
+@media(max-height:550px) and (orientation:landscape){.installed #styleView{left:4px;bottom:4px;min-height:29px;font-size:11px;padding:4px 8px}}
+@media(max-height:650px),(max-height:740px) and (max-width:550px){.installed body:not([data-page=player]) #styleView,.installed body[data-page=player] article:not(:has(#quick)) #styleView{display:none}}

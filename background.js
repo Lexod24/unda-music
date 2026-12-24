@@ -8,7 +8,7 @@
   player.addEventListener('play',playbackSession)
   player.addEventListener('play',()=>{if(player===a&&interrupted())interruption()})
  }
- const session=navigator.audioSession
+ const session=navigator.audioSession,STOPPED='Procesare audio suspendată de sistem. Efectele revin la următoarea pornire din aplicație.'
  let pending=null,recovery
  const interrupted=()=>session?.state==='interrupted'||(a===processed&&graph?.ctx.state==='interrupted')
  window.audioInterrupted=interrupted
@@ -21,6 +21,7 @@
     a.pause()
     remember(false,pending.time)
    }
+   recovery=setTimeout(leaveContext,900)
    return
   }
   if(!pending||session?.state==='inactive')return
@@ -41,8 +42,27 @@
   if(interrupted()||pending)return
   if(!document.hidden||a!==processed||a.paused||a.ended||graph?.ctx.state!=='suspended')return
   // Only react to a suspended processing graph. Never restart a paused player.
-  bypassEffects('Procesare audio suspendată de sistem. Efectele revin la următoarea pornire din aplicație.',true)
+  bypassEffects(STOPPED,true)
  }
+ // Only the processing was stopped, not the audio of the phone: go on without it.
+ function leaveContext(){
+  if(!pending||!document.hidden||session?.state!=='active'||graph?.ctx.state!=='interrupted'||a!==processed)return
+  if(current!==pending.track||a.src!==pending.src)return
+  pending=null;bypassEffects(STOPPED,true);resume()
+ }
+ // A context can also stop while it still reports that it is running. The player
+ // moves on, in silence. Seen by its clock: wake it once, then leave it.
+ let clock=-1,since=0,played=0,woken=false
+ function watchClock(player){
+  if(player!==a||a!==processed||!graph||a.paused||a.seeking||interrupted()||pending){clock=-1;return}
+  const now=performance.now(),time=graph.ctx.currentTime
+  if(time!==clock){clock=time;since=now;played=a.currentTime;woken=false;return}
+  if(now-since<1500||a.currentTime-played<.8)return
+  since=now;played=a.currentTime
+  if(!woken){woken=true;graph.ctx.resume().catch(()=>{});return}
+  clock=-1;bypassEffects(STOPPED,true)
+ }
+ for(const player of [processed,spare])player.addEventListener('timeupdate',()=>watchClock(player))
  window.watchAudioContext=ctx=>ctx.addEventListener('statechange',contextChanged)
  if(graph)window.watchAudioContext(graph.ctx)
  for(const fxPlayer of [processed,spare])fxPlayer.addEventListener('playing',()=>{

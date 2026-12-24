@@ -59,7 +59,7 @@ const groups={
  ],
  'Aplicație':[
   ['theme','Teme și culori','Paletă, negru OLED, mod de noapte','aspect ambient lumina',()=>at('Aspect'),()=>cfg.theme],
-  ['wave','Stil spectru','VU Meter, Mătase și altele','vizualizare animatie',()=>at('Aspect','Spectru'),()=>cfg.style],
+  ['wave','Modele de spectru','15 modele, cu previzualizare','stil vizualizare animatie vu led cascada particule stereo',leave(()=>window.openStyles()),()=>cfg.style],
   ['chart','Statistici și istoric','Ce și cât ai ascultat','top preferate',()=>at('Statistici')],
   ['awake','Ecran și repaus','Ține dispozitivul treaz la redare','laptop calculator sleep adoarme',()=>at('Redare','Ecran și repaus'),()=>onOff(cfg.awake)],
   ['lock','Ascultare privată','Nu păstrează istoricul','incognito',()=>at('Redare','Ascultare privată'),()=>onOff(cfg.private)],

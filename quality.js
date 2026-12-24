@@ -28,6 +28,7 @@ async function* slices(t){
   const size=1<<20,total=Math.ceil((file.size-begin)/size),count=Math.min(total,24)
   let good=0
   for(let i=0;i<count;i++){
+   if(document.hidden)throw LATER
    const from=begin+(total===count?i*size:Math.floor((file.size-begin-size)*i/(count-1)))
    try{const b=await decode(await file.slice(from,from+size).arrayBuffer());good++;yield copy(b,i?2400:0)}catch{}
    await new Promise(r=>setTimeout(r,20))
@@ -38,6 +39,8 @@ async function* slices(t){
   yield copy(await decode(await file.arrayBuffer()))
  }
 }
+const LATER={}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!a.paused)follow()})
 window.qualityOf=t=>known.get(t)
 window.analyse=t=>{
  if(!local(t))return Promise.resolve(null)
@@ -47,11 +50,13 @@ window.analyse=t=>{
  const run=async()=>{
   try{const saved=await tagCache('readonly',s=>s.get(key));if(saved?.id===id){known.set(t,saved.result);if(saved.result.spectrum!==undefined)return saved.result;window.applyLevels?.()}}catch{}
   if(!tracks.includes(t))return null
-  const old=known.get(t),result=old?await measure(slices(t)).catch(()=>({...old,spectrum:null})):await measure(slices(t));known.set(t,result)
+  // Decoding takes much memory. With the screen locked, the phone could stop the app.
+  if(document.hidden)return LATER
+  const old=known.get(t),result=old?await measure(slices(t)).catch(e=>{if(e===LATER)throw e;return {...old,spectrum:null}}):await measure(slices(t));known.set(t,result)
   tagCache('readwrite',s=>s.put({id,result},key)).catch(()=>{})
   return result
  }
- const p=chain.then(run).catch(()=>{known.set(t,null);return null}).finally(()=>busy.delete(t))
+ const p=chain.then(run).then(r=>r===LATER?known.get(t)||null:r).catch(e=>{if(e!==LATER)known.set(t,null);return known.get(t)||null}).finally(()=>busy.delete(t))
  chain=p;busy.set(t,p);return p
 }
 window.forgetQuality=t=>{known.delete(t);tagCache('readwrite',s=>s.delete('q1_'+keyOf(t))).catch(()=>{})}

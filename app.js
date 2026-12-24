@@ -208,12 +208,15 @@ player.onended=()=>{
 }
 player.onerror=()=>player===a&&current&&message('Fișier inaccesibil sau format incompatibil.')
 }
+const lockButtons=()=>{
 if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>window.castPlayer?window.castPlayer.pause():a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),stop:()=>{if(window.castPlayer)return window.castPlayer.stop();a.pause();seekTo(0)}})){
  try{ms.setActionHandler(action,handler)}catch{}
 }
 // iOS shows ±10 s instead of previous/next when these two have handlers.
 // Seeking stays available on the progress bar, through seekto.
 if(ms)for(const action of ['seekforward','seekbackward'])try{ms.setActionHandler(action,null)}catch{}
+}
+lockButtons()
 $('query').oninput=render
 const tabs=[...document.querySelectorAll('nav button')]
 tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(x=>x.classList.toggle('on',x===b));render()})
@@ -449,3 +452,27 @@ function describe(t){
 }
 
 bindPlayer(direct);bindPlayer(processed);bindPlayer(spare)
+// iOS ignores handlers set before the player is "now playing" and shows ±10 s, so
+// they are set again with every start and when the screen locks.
+for(const player of [direct,processed,spare])player.addEventListener('playing',()=>{if(player===a){lockButtons();holdSession()}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!a.paused)lockButtons();holdSession()})
+// At the natural end of a track iOS may close the audio session of a locked phone,
+// and the next track cannot start. There the player loops, and the jump back to
+// the start counts as the end.
+let holding=null,lastTime=0
+function holdSession(){
+ const follows=repeatMode==='all'||queue.slice(queue.indexOf(current)+1).some(t=>!missing(t))
+ const wanted=document.hidden&&!direct.captureStream&&!window.castPlayer&&!window.singleTrack&&repeatMode!=='one'&&!window.sleepTimer?.end&&follows&&isFinite(a.duration)
+ if(holding&&holding!==a)holding.loop=false
+ if(wanted){holding=a;a.loop=true}else if(holding){holding=null;updateRepeat()}
+}
+for(const player of [direct,processed,spare]){
+ player.addEventListener('timeupdate',()=>{if(player===holding&&!player.seeking&&player.currentTime>lastTime)lastTime=player.currentTime})
+ player.addEventListener('loadstart',()=>{if(player===a)lastTime=0})
+ player.addEventListener('seeking',()=>{
+  const end=player===holding&&player===a&&lastTime>player.duration-1.5&&player.currentTime<1
+  lastTime=player.currentTime
+  if(!end)return
+  holding=null;player.loop=false;player.onended()
+ })
+}
