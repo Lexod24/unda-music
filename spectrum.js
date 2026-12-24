@@ -370,7 +370,7 @@
   }
   display()
  }
- for(const player of [direct,processed,spare]){
+ eachPlayer(player=>{
   player.addEventListener('playing',()=>{
    if(player!==a)return
    prepare();wake()
@@ -381,7 +381,7 @@
    if(player===a)wake()
   })
   player.addEventListener('ended',()=>{if(player===a)wake()})
- }
+ })
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&stream){detach();monitor?.suspend().catch(()=>{})}
   else prepare()

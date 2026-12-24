@@ -127,7 +127,7 @@ async function follow(){
  if(next?.file&&!document.hidden)analyse(next)
 }
 const dialogPage=()=>$('studio').open&&$('studioTabs').querySelector('.on')?.textContent
-for(const p of [direct,processed,spare])p.addEventListener('playing',()=>{if(p===a)follow()})
+eachPlayer(p=>{p.addEventListener('playing',()=>{if(p===a)follow()})})
 
 // --- Quality page
 function verdict(t){

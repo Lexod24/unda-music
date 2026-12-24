@@ -44,6 +44,7 @@ const groups={
  ],
  'Sunet':[
   ['eq','Egalizator','Profiluri, benzi, bas, căști','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
+  ['level','Nu se aude?','Repornește sunetul, cu efectele tale','sunet mut repara volum silentios',leave(()=>window.repairSound())],
   ['star','Calitatea piesei','Analiză și comparație cu originalul','lufs flac mp3 inalte bitrate',()=>at('Calitate')],
   ['head','Acordaj pentru căști','Găsește sunetul tău în 6 pași','casti boxa personalizat test',()=>at('Calitate','Acordaj'),()=>cfg.tuning],
   ['level','Volum uniform','Același nivel la toate piesele','uniformizare replaygain normalizare',()=>at('Sunet','Uniformizare'),()=>onOff(cfg.auto)],

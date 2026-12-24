@@ -104,7 +104,7 @@ function home(){
  }
 }
 window.updateViews=home
-for(const player of [direct,processed,spare])player.addEventListener("playing",home)
+eachPlayer(player=>{player.addEventListener("playing",home)})
 phone.addEventListener('change',()=>{focus(false);home()})
 window.trackMenu=(t,pick,remove)=>{
  const panel=$('actions'),box=$('commands')

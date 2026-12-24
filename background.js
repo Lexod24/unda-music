@@ -3,11 +3,12 @@
  function playbackSession(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  }
- for(const player of [direct,processed,spare]){
+ playbackSession()
+ eachPlayer(player=>{
   player.setAttribute('playsinline','')
   player.addEventListener('play',playbackSession)
   player.addEventListener('play',()=>{if(player===a&&interrupted())interruption()})
- }
+ })
  const session=navigator.audioSession,STOPPED='Procesare audio suspendată de sistem. Efectele revin la următoarea pornire din aplicație.'
  let pending=null,recovery
  const interrupted=()=>session?.state==='interrupted'||(a===processed&&graph?.ctx.state==='interrupted')
@@ -35,20 +36,27 @@
   interruption()
   if(graph?.ctx.state==='suspended'&&!interrupted()){
    clearTimeout(recovery)
-   recovery=setTimeout(recoverEffects,600)
+   recovery=setTimeout(()=>{
+    if(document.hidden)return recoverEffects()
+    // In the open app: ask once more, then build a new engine.
+    const engine=graph,asleep=()=>graph===engine&&graph?.ctx.state==='suspended'&&a===processed&&!a.paused&&!a.ended&&!interrupted()&&!pending
+    if(!asleep())return
+    engine.ctx.resume().catch(()=>{});recovery=setTimeout(()=>{if(asleep())engineStopped()},900)
+   },600)
   }
  }
  function recoverEffects(){
   if(interrupted()||pending)return
   if(!document.hidden||a!==processed||a.paused||a.ended||graph?.ctx.state!=='suspended')return
   // Only react to a suspended processing graph. Never restart a paused player.
+  broken=true
   bypassEffects(STOPPED,true)
  }
  // Only the processing was stopped, not the audio of the phone: go on without it.
  function leaveContext(){
   if(!pending||!document.hidden||session?.state!=='active'||graph?.ctx.state!=='interrupted'||a!==processed)return
   if(current!==pending.track||a.src!==pending.src)return
-  pending=null;bypassEffects(STOPPED,true);resume()
+  pending=null;broken=true;bypassEffects(STOPPED,true);resume()
  }
  // A context can also stop while it still reports that it is running. The player
  // moves on, in silence. Seen by its clock: wake it once, then leave it.
@@ -60,15 +68,74 @@
   if(now-since<1500||a.currentTime-played<.8)return
   since=now;played=a.currentTime
   if(!woken){woken=true;graph.ctx.resume().catch(()=>{});return}
-  clock=-1;bypassEffects(STOPPED,true)
+  engineStopped()
  }
- for(const player of [processed,spare])player.addEventListener('timeupdate',()=>watchClock(player))
+ eachPlayer(player=>{player.addEventListener('timeupdate',()=>watchClock(player))},false)
+ // The same, when the player does not even start to move.
+ eachPlayer(player=>player.addEventListener('play',()=>{
+  if(!graph)return
+  const engine=graph,time=graph.ctx.currentTime,at=player.currentTime
+  setTimeout(()=>{
+   if(player!==a||engine!==graph||a!==processed||a.paused||a.seeking||a.readyState<3||interrupted()||pending)return
+   if(graph.ctx.currentTime-time<.3&&Math.abs(a.currentTime-at)<.3)engineStopped()
+  },2500)
+ }),false)
+ // --- Rebuilding the sound engine, with all effects.
+ let broken=false,fresh=true,automatic=-1e9,repaired=-1e9
+ window.soundStopped=peek=>{const was=broken;if(!peek)broken=false;return was}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&a.paused)fresh=true})
+ function rebuild(playing){
+  const old=a,src=a.src,at=a.currentTime
+  broken=false;clock=-1;pending=null
+  dropEngine()
+  if(old===direct){
+   for(const k of ['volume','muted','loop'])processed[k]=old[k]
+   old.pause();old.removeAttribute('src');old.load();a=processed
+  }
+  if(src){a.src=src;if(at>0)a.currentTime=at}
+  route()
+  if(!playing)return Promise.resolve()
+  graph?.ctx.resume().catch(()=>{})
+  return a.play().catch(e=>{if(e.name!=='AbortError'){broken=true;bypassEffects(STOPPED,true);if(a.paused&&current)a.play().catch(()=>message('Apasă Redă.'))}})
+ }
+ // The engine is rebuilt at once where that is allowed. An iPhone needs a tap for a new
+ // one: the music goes on without it, and it returns with the next tap or start.
+ function engineStopped(){
+  if(!document.hidden&&window.tapped()&&performance.now()-automatic>12000){automatic=performance.now();return rebuild(true)}
+  broken=true;clock=-1;bypassEffects(STOPPED,true)
+ }
+ window.addEventListener('click',e=>{
+  if(!e.isTrusted||!broken||!suspendedMode||a!==direct||a.paused||a.ended||document.hidden||window.castPlayer||performance.now()-automatic<30000)return
+  automatic=performance.now();mode=suspendedMode;suspendedMode='';forceDirect=false;rebuild(true)
+ })
+ // Before a start in the open app. iOS can leave players silent after the app was closed
+ // or left, with no error: there the engine is new for the first start.
+ window.renewSound=()=>{
+  if(!window.tapped())return
+  const again=fresh&&!direct.captureStream,back=!!suspendedMode
+  fresh=false
+  if(!again&&!broken){if(back)applyMode(suspendedMode);return}
+  if(back){mode=suspendedMode;suspendedMode='';forceDirect=false}
+  if(graph&&(back||a===processed)){rebuild(false);return}
+  const at=a.currentTime;if(a.src){a.src=a.src;if(at>0)a.currentTime=at}
+ }
+ // For the listener. A second press within half a minute leaves the effects out.
+ window.repairSound=()=>{
+  if(!current||missing(current)||window.castPlayer)return message('Alege întâi o piesă.')
+  const twice=performance.now()-repaired<30000;repaired=twice?-1e9:performance.now()
+  for(const p of [direct,processed,spare])p.muted=false
+  a.volume=1;$('vol').value=1;pending=null
+  if(twice){bypassEffects('Sunet pornit fără efecte. Verifică volumul și modul silențios al telefonului.');const at=a.currentTime;a.src=a.src;a.currentTime=at;a.play().catch(()=>message('Apasă Redă.'));return}
+  if(suspendedMode)restoreEffects()
+  message('Sunetul a fost repornit, cu efectele tale. Dacă tot nu se aude, verifică volumul și modul silențios, apoi apasă din nou.')
+  if(graph)rebuild(true);else{const at=a.currentTime;a.src=a.src;a.currentTime=at;a.play().catch(()=>message('Apasă Redă.'))}
+ }
  window.watchAudioContext=ctx=>ctx.addEventListener('statechange',contextChanged)
  if(graph)window.watchAudioContext(graph.ctx)
- for(const fxPlayer of [processed,spare])fxPlayer.addEventListener('playing',()=>{
+ eachPlayer(fxPlayer=>fxPlayer.addEventListener('playing',()=>{
   if(!graph)return
   recoverEffects()
- })
+ }),false)
  document.addEventListener('visibilitychange',recoverEffects)
  if(location.hostname!=='127.0.0.1')return
  const id=crypto.randomUUID()
@@ -83,9 +150,9 @@
    if(!held||Date.now()-last>15000)notify(true)
   }else if(a.paused||a.ended)notify(false)
  }
- for(const player of [direct,processed,spare]){
+ eachPlayer(player=>{
   for(const event of ['playing','pause','ended','timeupdate','error'])player.addEventListener(event,update)
- }
+ })
  window.addEventListener('pagehide',()=>notify(false))
  window.addEventListener('pageshow',update)
  fetch('/_unda/desktop',{cache:'no-store'}).then(res=>{enabled=res.status===204;update()}).catch(()=>{})

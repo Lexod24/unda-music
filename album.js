@@ -107,8 +107,8 @@ function fillSlider(slider){
 document.addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('input[type=range]').forEach(fillSlider)
  const draw=()=>fillSlider($('seek'))
- for(const player of [direct,processed,spare]){
+ eachPlayer(player=>{
   for(const name of ['timeupdate','loadedmetadata','emptied'])player.addEventListener(name,draw)
- }
+ })
  for(const button of document.querySelectorAll('button[aria-label]'))button.title=button.title||button.ariaLabel
 })

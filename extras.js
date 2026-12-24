@@ -151,7 +151,7 @@ clock.tabIndex=0;clock.setAttribute('role','button');clock.setAttribute('aria-la
 function remaining(){if(cfg.remaining&&!window.castPlayer&&isFinite(a.duration))clock.textContent='−'+fmt(Math.max(0,a.duration-a.currentTime))}
 clock.onclick=()=>{cfg.remaining=!cfg.remaining;persist();if(isFinite(a.duration))clock.textContent=fmt(a.duration);remaining()}
 clock.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();clock.click()}}
-for(const p of [direct,processed,spare])for(const n of ['timeupdate','loadedmetadata','seeked'])p.addEventListener(n,()=>{if(p===a)remaining()})
+eachPlayer(p=>{for(const n of ['timeupdate','loadedmetadata','seeked'])p.addEventListener(n,()=>{if(p===a)remaining()})})
 
 // --- Touch gestures: cover and mini player
 function swipe(target,up){
@@ -223,7 +223,7 @@ async function wave(){
   if(bars&&alive())drawWave(bars)
  }catch{}
 }
-for(const p of [direct,processed,spare])p.addEventListener('loadedmetadata',()=>{if(p===a)wave()})
+eachPlayer(p=>{p.addEventListener('loadedmetadata',()=>{if(p===a)wave()})})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&current&&waveTrack!==current)wave()})
 new MutationObserver(()=>{if(waveTrack!==current){waveTrack=null;wave()}}).observe($('song'),{childList:true})
 
@@ -305,6 +305,6 @@ async function refreshAwake(){
  const o=$('awakeState');if(o)o.textContent=awakeText()
 }
 window.refreshAwake=refreshAwake
-for(const p of [direct,processed,spare])for(const n of ['playing','pause','ended','emptied'])p.addEventListener(n,refreshAwake)
+eachPlayer(p=>{for(const n of ['playing','pause','ended','emptied'])p.addEventListener(n,refreshAwake)})
 document.addEventListener('visibilitychange',refreshAwake)
 })()

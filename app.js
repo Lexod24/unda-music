@@ -126,7 +126,7 @@ function select(t,start=true,offset=0,prepared=false){
  if(offset>0)a.currentTime=offset; if(start)resume()
  if(prepared){a.onloadedmetadata();a.onplay()}
 }
-function resume(){if(window.audioInterrupted?.())return;if(a.paused&&!window.castPlayer&&suspendedMode&&!document.hidden)applyMode(suspendedMode);if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
+function resume(){if(window.audioInterrupted?.())return;if(a.paused&&!window.castPlayer&&!document.hidden)window.renewSound?.();if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
 function move(n){if(window.castPlayer)return window.castPlayer.step(n);for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(current)+i*n+queue.length)%queue.length];if(!missing(t))return select(t)}}
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
 $('play').onclick=()=>window.castPlayer?window.castPlayer.toggle():a.paused?resume():a.pause()
@@ -299,7 +299,32 @@ $('install').onclick=async()=>{
 }
 installationUI()
 let processed=new Audio(),spare=new Audio()
-const direct=a, presets={
+const direct=a
+// Setups run for the present players, and again for new ones after a rebuild.
+const setups=[]
+function eachPlayer(setup,plain=true){if(plain)setup(direct);setup(processed);setup(spare);setups.push(setup)}
+// Safari lets a player or a context start by itself only after a tap has touched it.
+// The first tap prepares all players, and two more for a rebuild.
+const needsTap=!direct.captureStream,prepared=new WeakSet();let inTap=false,reserve=[]
+window.tapped=()=>inTap||!needsTap
+if(needsTap)for(const type of ['click','touchend','keydown'])window.addEventListener(type,e=>{
+ if(!e.isTrusted)return
+ inTap=true;setTimeout(()=>{inTap=false})
+ while(reserve.length<2)reserve.push(new Audio())
+ for(const p of [direct,processed,spare,...reserve])if(!prepared.has(p)&&!p.hasAttribute('src')){const speed=p.playbackRate;p.load();p.playbackRate=speed;prepared.add(p)}
+},true)
+// A sound engine that stopped cannot be woken, and its players belong to it. Both are
+// replaced: a new context, new players, the same listeners and the same effects.
+function dropEngine(){
+ window.unstage?.()
+ const old=[processed,spare],engine=graph,active=a===processed
+ processed=reserve.shift()||new Audio();spare=reserve.shift()||new Audio();graph=null
+ for(const setup of setups){setup(processed);setup(spare)}
+ if(active){for(const k of ['volume','muted','loop'])processed[k]=a[k];a=processed}
+ for(const p of old){p.pause();p.removeAttribute('src');p.load()}
+ engine?.ctx.close().catch(()=>{})
+}
+const presets={
  'Original':null,'Echilibrat':[2,0,-1,1,2],'Bas cald':[8,4,-1,-2,-1],
  'Voce':[-6,-2,4,5,1],'Acustic':[-1,2,0,3,4],'Clasică':[2,0,-1,1,4],'Rock':[6,2,-3,3,5],'Electronic':[8,2,-4,2,6],
  'Pop':[3,-2,2,4,2],'Hip-Hop':[9,4,-2,1,2],'Jazz':[3,3,-2,1,4],'Dans':[7,-2,0,4,3],
@@ -418,8 +443,9 @@ function bypassEffects(text,recoverable=false){
 }
 // Called only from a user-visible start, never while the page is hidden.
 function restoreEffects(){
- if(!suspendedMode||document.hidden)return
+ if(!suspendedMode||document.hidden||window.soundStopped?.(true)&&!window.tapped())return
  mode=suspendedMode;suspendedMode='';forceDirect=false
+ if(window.soundStopped?.())dropEngine()
 }
 function fallbackAudio(){
  if(window.audioInterrupted?.())return
@@ -451,10 +477,10 @@ function describe(t){
  readFormat(t.file).then(f=>set([f.codec||f.container,f.lossless&&f.bitsPerSample&&f.bitsPerSample+' biți',f.sampleRate&&f.sampleRate/1000+' kHz',!f.lossless&&f.bitrate&&Math.round(f.bitrate/1000)+' kbps',f.numberOfChannels===2?'Stereo':f.numberOfChannels===1?'Mono':''].filter(Boolean).join(' · ')||'Format necunoscut',f.sampleRate)).catch(()=>set('Format necunoscut'))
 }
 
-bindPlayer(direct);bindPlayer(processed);bindPlayer(spare)
+eachPlayer(bindPlayer)
 // iOS ignores handlers set before the player is "now playing" and shows ±10 s, so
 // they are set again with every start and when the screen locks.
-for(const player of [direct,processed,spare])player.addEventListener('playing',()=>{if(player===a){lockButtons();holdSession()}})
+eachPlayer(player=>{player.addEventListener('playing',()=>{if(player===a){lockButtons();holdSession()}})})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!a.paused)lockButtons();holdSession()})
 // At the natural end of a track iOS may close the audio session of a locked phone,
 // and the next track cannot start. There the player loops, and the jump back to
@@ -466,7 +492,7 @@ function holdSession(){
  if(holding&&holding!==a)holding.loop=false
  if(wanted){holding=a;a.loop=true}else if(holding){holding=null;updateRepeat()}
 }
-for(const player of [direct,processed,spare]){
+eachPlayer(player=>{
  player.addEventListener('timeupdate',()=>{if(player===holding&&!player.seeking&&player.currentTime>lastTime)lastTime=player.currentTime})
  player.addEventListener('loadstart',()=>{if(player===a)lastTime=0})
  player.addEventListener('seeking',()=>{
@@ -475,4 +501,4 @@ for(const player of [direct,processed,spare]){
   if(!end)return
   holding=null;player.loop=false;player.onended()
  })
-}
+})

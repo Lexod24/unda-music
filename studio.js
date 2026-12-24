@@ -269,7 +269,7 @@ const bands=[31,62,125,250,500,1000,2000,4000,8000,16000],inputs=new Map(),level
 let fx,readyTrack,readyURL,mixing=false
 function local(t){return !!t&&(!!t.file||t.id.startsWith('demo'))}
 window.inputMixer=ctx=>{
- const mix=ctx.createGain()
+ const mix=ctx.createGain();inputs.clear();levels.clear()
  for(const player of [processed,spare]){
   const gain=ctx.createGain(),level=ctx.createGain()
   ctx.createMediaElementSource(player).connect(level).connect(gain).connect(mix)
@@ -358,7 +358,7 @@ window.toneBands=()=>{
   ...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]})),
   {type:'lowshelf',frequency:95,gain:cfg.bass+(tuning?.bass||0)},{type:'highshelf',frequency:2800,gain:tuning?.treble||0}]
 }
-window.extraEnabled=()=>!!(cfg.virtualBass||cfg.crossfeed||(cfg.auto&&current?.file)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.missingHighs?.(current)||window.tuningNow?.())
+window.extraEnabled=()=>!!(cfg.virtualBass||cfg.crossfeed||(cfg.auto&&current?.file)||window.missingHighs?.(current)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.tuningNow?.())
 window.tuneStudio=slow=>{
  if(!fx)return
  const {filters,shelf,treble,gain,pan,matrix,highs,deep,cross,ctx,limited}=fx,plain=window.isComparing?.()
@@ -405,6 +405,7 @@ function unstage(){
  if(readyURL)URL.revokeObjectURL(readyURL)
  readyURL=null;restoreGain(processed);restoreGain(spare)
 }
+window.unstage=unstage
 window.trackChange=()=>{unstage();startA=endB=null;restartCount()}
 function upcoming(){
  if(window.singleTrack||sleepEnd||repeatMode==='one'||endB!=null)return
@@ -445,7 +446,7 @@ window.promote=t=>{
  select(t,true,0,true)
  return true
 }
-for(const player of [direct,processed,spare]){
+eachPlayer(player=>{
  player.addEventListener('timeupdate',()=>{
   if(a!==player||a.paused||window.castPlayer)return
   countPlay()
@@ -463,7 +464,7 @@ for(const player of [direct,processed,spare]){
    restoreGain(a,0);inputs.get(a).setTargetAtTime(1,graph.ctx.currentTime,cfg.fade/4)
   }
  })
-}
+})
 function reconfigure(){
  persist();unstage()
  if(current&&!window.castPlayer&&!window.airRouting)applyMode(mode)

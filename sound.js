@@ -154,6 +154,6 @@ box.onchange=async()=>{
 }
 md?.addEventListener?.('devicechange',check)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
-for(const p of [direct,processed,spare])p.addEventListener('playing',()=>{if(p===a&&!document.hidden)check()})
+eachPlayer(p=>{p.addEventListener('playing',()=>{if(p===a&&!document.hidden)check()})})
 addEventListener('load',check);paint()
 })()
