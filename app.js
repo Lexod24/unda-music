@@ -257,15 +257,17 @@ try{
  if(Object.hasOwn(presets,saved.mode))mode=saved.mode
  if(saved.manual?.length===5&&saved.manual.every(v=>Number.isFinite(v)&&Math.abs(v)<=6))presets.Manual=saved.manual
 }catch{}
-const hz=[60,250,1000,4000,12000]
+const eqBands=[[60,'Bas'],[250,'Medii joase'],[1000,'Medii'],[4000,'Medii înalte'],[12000,'Înalte']]
+const hz=eqBands.map(([frequency])=>frequency)
 for(let name of Object.keys(presets)){
  let b=document.createElement('button');b.textContent=name;b.onclick=()=>applyMode(name)
  $('modes').append(b)
 }
-hz.forEach((f,i)=>{
+eqBands.forEach(([,name],i)=>{
  let label=document.createElement('label')
- label.innerHTML='<span>'+(f>=1000?f/1000+' kHz':f+' Hz')+'</span><input type=range min=-6 max=6 step=1><output></output>'
+ label.innerHTML='<span>'+name+'</span><input type=range min=-6 max=6 step=1><output></output>'
  let slider=label.querySelector('input')
+ slider.setAttribute('aria-label',name)
  slider.oninput=()=>{
  presets.Manual=[...(presets[mode]||[0,0,0,0,0])]
  presets.Manual[i]=Number(slider.value);applyMode('Manual')
@@ -348,7 +350,7 @@ function showMode(){
  ;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)))
  ;[...$('bands').children].forEach((label,i)=>{
  let v=presets[mode]?.[i]||0
- label.querySelector('input').value=v;fillSlider(label.querySelector('input'));label.querySelector('output').value=(v>0?'+':'')+v+' dB'
+ label.querySelector('input').setAttribute('aria-valuetext',v+' dB');label.querySelector('input').value=v;fillSlider(label.querySelector('input'));label.querySelector('output').value=(v>0?'+':'')+v+' dB'
  })
 }
 function fallbackAudio(){
@@ -372,7 +374,7 @@ function describe(t){
  const set=(s,hz)=>{
   if(id!==descriptionId||t!==current)return
   sourceRateLabel=Number.isFinite(hz)&&hz>0?String(hz/1000).replace('.',',')+' kHz':''
-  $('spec').textContent=$('quality').textContent=s
+  $('quality').textContent=s
  }
  if(!t)return set('Fără sursă')
  if(t.id.startsWith('demo'))return set('FLAC · 16 biți · 48 kHz · Stereo',48000)
