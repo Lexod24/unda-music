@@ -13,8 +13,7 @@ function go(next){
  if(next==='home')home()
  if(next==='lists'||next==='library'){
   $('query').value=''
-  if(next==='home')home()
- if(next==='lists')chosen=''
+  if(next==='lists')chosen=''
   tabs[next==='lists'?4:0].click()
   document.querySelector('section').scrollTop=0
  }
@@ -24,10 +23,41 @@ function go(next){
 function focus(on){
  body.classList.toggle('focusMode',on)
  $('expand').ariaLabel=on?'Ieși din ecran complet':'Ecran complet'
+ $('expand').title=$('expand').ariaLabel
+ awake()
  window.dispatchEvent(new Event('resize'))
 }
 $('expand').onclick=()=>focus(!body.classList.contains('focusMode'))
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))focus(false)})
+const shortcuts={
+ ' ':()=>$('play').click(),k:()=>$('play').click(),
+ ArrowLeft:e=>e.shiftKey?$('prev').click():jump(-10),
+ ArrowRight:e=>e.shiftKey?$('next').click():jump(10),
+ n:()=>$('next').click(),p:()=>$('prev').click(),
+ l:()=>$('like').click(),f:()=>$('expand').click(),
+ m:()=>{if(!window.castPlayer)a.muted=!a.muted},
+ '/':()=>{focus(false);if(phone.matches)go('library');$('query').focus()}
+}
+function jump(seconds){seekTo((window.castPlayer?.time()??a.currentTime)+seconds)}
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]'))return
+ if(e.key==='Escape')return focus(false)
+ if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select'))return
+ // A focused button keeps its native Space behaviour.
+ if(e.key===' '&&e.target.closest?.('button,summary'))return
+ const run=shortcuts[e.key.length===1?e.key.toLowerCase():e.key]
+ if(!run||(e.repeat&&!e.key.startsWith('Arrow')))return
+ e.preventDefault();run(e)
+})
+// "Acum ascult": in full screen the controls fade out after a few idle seconds.
+let idleTimer
+function awake(){
+ clearTimeout(idleTimer);body.classList.remove('idle')
+ if(body.classList.contains('focusMode'))idleTimer=setTimeout(()=>{
+  const playing=window.castPlayer||!a.paused
+  if(playing&&!document.querySelector('dialog[open]'))body.classList.add('idle');else awake()
+ },4500)
+}
+for(const name of ['pointerdown','pointermove','keydown','focusin'])document.addEventListener(name,awake,{passive:true})
 $('openPlayer').onclick=()=>go('player')
 $('miniPlay').onclick=()=>$('play').click()
 $('miniNext').onclick=()=>$('next').click()
@@ -62,6 +92,7 @@ function home(){
   paintTrack(t,b)
   if(style==='hero')b.insertAdjacentHTML('beforeend',I.Play)
  }
+ const tools=button(box,'Instrumente',()=>window.showStudio('Redare'),'homeTools')
  if(current){heading('Continuă să asculți');card(box,current,queue,'hero')}
  const recent=resolveKeys(getData('playback')?.recent)
  const liked=tracks.filter(t=>t.like)
@@ -73,7 +104,7 @@ function home(){
  }
 }
 window.updateViews=home
-for(const player of [direct,processed])player.addEventListener("playing",home)
+for(const player of [direct,processed,spare])player.addEventListener("playing",home)
 phone.addEventListener('change',()=>{focus(false);home()})
 window.trackMenu=(t,pick,remove)=>{
  const panel=$('actions'),box=$('commands')
@@ -96,6 +127,8 @@ window.trackMenu=(t,pick,remove)=>{
   add('Mută la finalul cozii',()=>enqueue(false))
  }
  add('Adaugă în playlist',()=>editList(t))
+ add('Informații audio',()=>window.audioDetails(t))
+ add('Detalii și copertă',()=>window.editTags(t))
  add(t.like?'Scoate din favorite':'Adaugă la favorite',()=>favorite(t))
  if(!window.castPlayer)add(tab===4&&activeList()?'Scoate din playlist':'Elimină din bibliotecă',remove).className='danger'
  panel.showModal()

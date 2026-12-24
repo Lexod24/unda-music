@@ -3,7 +3,7 @@
  function playbackSession(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  }
- for(const player of [direct,processed]){
+ for(const player of [direct,processed,spare]){
   player.setAttribute('playsinline','')
   player.addEventListener('play',playbackSession)
   player.addEventListener('play',()=>{if(player===a&&interrupted())interruption()})
@@ -41,12 +41,11 @@
   if(interrupted()||pending)return
   if(!document.hidden||a!==processed||a.paused||a.ended||graph?.ctx.state!=='suspended')return
   // Only react to a suspended processing graph. Never restart a paused player.
-  forceDirect=true;visual=false;applyMode('Original')
-  message('Procesare audio suspendată de sistem. Redarea continuă în modul Original.')
+  bypassEffects('Procesare audio suspendată de sistem. Efectele revin la următoarea pornire din aplicație.',true)
  }
  window.watchAudioContext=ctx=>ctx.addEventListener('statechange',contextChanged)
  if(graph)window.watchAudioContext(graph.ctx)
- processed.addEventListener('playing',()=>{
+ for(const fxPlayer of [processed,spare])fxPlayer.addEventListener('playing',()=>{
   if(!graph)return
   recoverEffects()
  })
@@ -64,7 +63,7 @@
    if(!held||Date.now()-last>15000)notify(true)
   }else if(a.paused||a.ended)notify(false)
  }
- for(const player of [direct,processed]){
+ for(const player of [direct,processed,spare]){
   for(const event of ['playing','pause','ended','timeupdate','error'])player.addEventListener(event,update)
  }
  window.addEventListener('pagehide',()=>notify(false))

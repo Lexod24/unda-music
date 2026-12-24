@@ -25,6 +25,10 @@ function publishTrack(t){
  if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link})
 }
 function forget(t){
+ for(const kind of ['marks_','stats_']){
+ const id=kind+keyOf(t)
+ delete state[id];try{localStorage.removeItem(prefix+id)}catch{}
+ }
  const prev=getData('playback')
  if(prev){const k=keyOf(t);put('playback',{...prev,queue:prev.queue.filter(x=>x!==k),recent:prev.recent.filter(x=>x!==k),...(prev.track===k?{track:'',seconds:0}:{})})}
  if(userId)put('t_'+keyOf(t),null)
@@ -34,7 +38,8 @@ function forget(t){
  }
 }
 function remember(played,seconds=a.currentTime,immediate=true){
- if(!current||missing(current)||restoring||!isFinite(seconds))return
+ if(!current||missing(current)||restoring||!isFinite(seconds)||window.privateMode)return
+ window.logProgress?.(current,played,seconds)
  const k=keyOf(current),old=getData('playback')?.recent||[]
  const recent=played?[k,...old.filter(x=>x!==k)].slice(0,60):old
  put('playback',{track:k,seconds,queue:(window.castPlayer?.savedQueue||queue).map(keyOf).slice(0,3000),recent},immediate)
@@ -67,17 +72,25 @@ function button(parent,text,action,style=''){
 }
 function drawTools(){
  const box=$('toolbar');box.replaceChildren()
+ const label=tab===0&&window.collectionLabel?.()
+ if(label){
+ const title=document.createElement('b');title.textContent=label;box.append(title)
+ button(box,'Arată tot',()=>{window.resetCollection();render()},'accent')
+ }
+ if(window.selectionTools?.(box))return
  if(tab!==4)return
  if(!activeList())chosen=''
  if(!chosen){
  button(box,'+ Playlist nou',()=>editList(),'accent')
  for(const id of playlists()){
- const l=getData(id);button(box,l.name+' · '+l.keys.length,()=>{chosen=id;$('query').value='';render()},'plbutton')
+ const l=getData(id),b=button(box,l.name+' · '+l.keys.length,()=>{chosen=id;$('query').value='';render()},'plbutton')
+ if(l.cover){const img=new Image();img.src=l.cover;img.alt='';b.prepend(img)}
  }
  }else{
  const l=activeList()
  button(box,'‹ Liste',()=>{chosen='';render()})
  const title=document.createElement('b');title.textContent=l.name;box.append(title)
+ window.listTools?.(box,chosen,l)
  button(box,'Adaugă piese',()=>tabs[0].click(),'accent')
  button(box,'Redenumește',()=>editList(null,chosen))
  button(box,'Șterge',()=>{if(confirm('Ștergi playlistul? Piesele rămân în bibliotecă.')){put(chosen,null);chosen='';render()}})
@@ -100,13 +113,14 @@ function editList(t,id){
  $('listForm').onsubmit=e=>{
  e.preventDefault();let name=$('listName').value.trim();if(!name)return
  let k=id||'p_'+crypto.randomUUID()
- put(k,{name,keys:id?getData(id).keys:t?[keyOf(t)]:[]})
+ put(k,{...(id?getData(id):{}),name,keys:id?getData(id).keys:t?[keyOf(t)]:[]})
  $('picker').close()
  if(!t){chosen=k;tabs[4].click()}else render()
  }
  $('picker').showModal()
 }
 function decorateRow(r,t,pick,remove){
+ r.track=t
  if(missing(t)){r.classList.add('missing');pick.querySelector('small').textContent='Reconectează'}
 }
 function reconnect(t){
