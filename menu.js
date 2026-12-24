@@ -23,7 +23,7 @@ const playing=()=>current?trackInfo(current).name:''
 const groups={
  'Ascultare':[
   ['moon','Somn','Oprește muzica după un timp','sleep temporizator noapte ora timer',leave(()=>openSleep()),()=>$('sleep').classList.contains('on')?$('sleepLabel').textContent:''],
-  ['queue','Coada','Ce urmează, ordine și salvare','lista urmatoarea reordonare m3u',()=>at('Coadă'),()=>{const n=queue.length-queue.indexOf(current)-1;return n>0?n+(n===1?' piesă':' piese'):''}],
+  ['queue','Urmează','Lista pieselor următoare','coada ordine salvare urmatoarea reordonare m3u',()=>at('Urmează'),()=>{const n=queue.length-queue.indexOf(current)-1;return n>0?n+(n===1?' piesă':' piese'):''}],
   ['mark','Marcaje','Salvează momente din mixuri lungi','bookmark repetare bucla a-b sectiune',()=>at('Redare','Marcaje'),()=>{const n=current&&getData('marks_'+keyOf(current))?.length;return n?String(n):''}],
   ['speed','Viteză și salturi','Mai lent, mai rapid, ±10, 15 sau 30 s','tempo derulare inainte inapoi',()=>at('Redare','Viteză'),()=>String(cfg.speed).replace('.',',')+'×'],
   ['car','Mod auto','Butoane mari, ecran aprins','masina condus',()=>openCar()],
@@ -40,7 +40,7 @@ const groups={
  'Bibliotecă':[
   ['plus','Adaugă muzică','Fișiere, foldere sau linkuri','import incarca',leave(()=>$('add').click())],
   ['sort','Sortare și filtre','Artiști, albume, genuri, duplicate','organizare colectii top neascultate lossless',()=>at('Bibliotecă'),()=>collectionLabel()],
-  ['check','Selectează mai multe','Playlist, coadă sau ștergere','multiplu',()=>{at('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>b.textContent.startsWith('Selectează')).click()}],
+  ['check','Selectează mai multe','Playlist, ordine sau ștergere','multiplu',()=>{at('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>b.textContent.startsWith('Selectează')).click()}],
   ['save','Backup','Salvează sau restaurează tot','restaurare copie export telefon nou',()=>at('Backup')]
  ],
  'Aplicație':[
@@ -75,11 +75,11 @@ $('goMenu').onclick=$('menuTop').onclick=$('coverMenu').onclick=window.openMenu
 $('studioBack').onclick=window.openMenu
 
 // Frequent actions, visible in the player and on Home.
-const quick=[['queue','Coadă',()=>at('Coadă')],['mark','Marcaj',()=>at('Redare','Marcaje')],['star','Calitate',()=>at('Calitate')],['grid','Mai multe',window.openMenu]]
+const quick=[['queue','Urmează',()=>at('Urmează')],['mark','Marcaj',()=>at('Redare','Marcaje')],['star','Calitate',()=>at('Calitate')],['grid','Mai multe',window.openMenu]]
 for(const [ico,label,run] of quick)button($('quick'),'',run).innerHTML=icon(ico)+'<span>'+label+'</span>'
 window.homeShortcuts=box=>{
  const strip=document.createElement('div');strip.className='shortcuts';box.append(strip)
- for(const [ico,label,run] of [['moon','Somn',()=>openSleep()],['eq','Egalizator',()=>$('sound').click()],['queue','Coadă',()=>at('Coadă')],['car','Mod auto',()=>openCar()],['chart','Statistici',()=>at('Statistici')],['grid','Toate',window.openMenu]])button(strip,'',run).innerHTML=icon(ico)+'<span>'+label+'</span>'
+ for(const [ico,label,run] of [['moon','Somn',()=>openSleep()],['eq','Egalizator',()=>$('sound').click()],['queue','Urmează',()=>at('Urmează')],['car','Mod auto',()=>openCar()],['chart','Statistici',()=>at('Statistici')],['grid','Toate',window.openMenu]])button(strip,'',run).innerHTML=icon(ico)+'<span>'+label+'</span>'
 }
 window.updateViews?.()
 

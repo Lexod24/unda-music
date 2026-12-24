@@ -124,7 +124,7 @@ window.trackMenu=(t,pick,remove)=>{
  }
  if(!window.castPlayer&&!missing(t)&&t!==current){
   add('Redă următoarea',()=>enqueue(true))
-  add('Mută la finalul cozii',()=>enqueue(false))
+  add('Redă la urmă',()=>enqueue(false))
  }
  add('Adaugă în playlist',()=>editList(t))
  add('Informații audio',()=>window.audioDetails(t))

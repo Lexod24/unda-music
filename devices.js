@@ -265,7 +265,7 @@
     const i=items.indexOf(t)
     const item=i>=0&&media.items?.find(x=>x.media?.contentId===urlFor(t))
     if(item)return media.queueJumpToItem(item.itemId,noop,warn)
-    message('Oprește Google Cast din Dispozitive pentru a schimba coada.')
+    message('Oprește Google Cast din Dispozitive pentru a schimba piesele care urmează.')
    },
    stop:()=>{position=time();session.stop(finish,()=>announce('Nu am putut opri sesiunea. Încearcă din nou.'))}
   }

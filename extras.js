@@ -43,7 +43,7 @@ window.selectionTools=box=>{
  const b=document.createElement('b');b.textContent=picked.size+' selectate';box.append(b)
  const run=(text,cb)=>button(box,text,()=>{if(picked.size)cb(selected())},'accent')
  button(box,'Toate',()=>{const all=visible();if(all.every(t=>picked.has(t)))picked.clear();else all.forEach(t=>picked.add(t));render();mark()})
- if(!window.castPlayer)run('Adaugă în coadă',list=>{const rest=list.filter(t=>t!==current&&!missing(t));queue=queue.filter(t=>!rest.includes(t)).concat(rest);resetShuffle();remember(false);endSelection();message('Adăugate în coadă: '+rest.length)})
+ if(!window.castPlayer)run('Redă la urmă',list=>{const rest=list.filter(t=>t!==current&&!missing(t));queue=queue.filter(t=>!rest.includes(t)).concat(rest);resetShuffle();remember(false);endSelection();message('Adăugate la urmă: '+rest.length)})
  run('În playlist',list=>toPlaylist(list))
  run('Favorite',list=>{for(const t of list)if(!t.like){t.like=true;save(t);publishTrack(t)}endSelection()})
  if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+list.length+' piese din bibliotecă?')){endSelection();removeTracks(list)}})
@@ -161,7 +161,7 @@ function swipe(target,up){
   if(x==null||Date.now()-at>800)return
   const t=e.changedTouches[0],dx=t.clientX-x,dy=t.clientY-y;x=null
   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.8)$(dx<0?'next':'prev').click()
-  else if(up&&dy<-65&&-dy>Math.abs(dx)*1.8)show('Coadă')
+  else if(up&&dy<-65&&-dy>Math.abs(dx)*1.8)show('Urmează')
  },{passive:true})
 }
 swipe($('artwork'),true);swipe($('openPlayer'),false)

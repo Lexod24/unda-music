@@ -72,7 +72,7 @@ function render(){
  $('like').classList.toggle('liked',!!current?.like)
  drawTools();const list=visible()
  scanTags()
- $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Apasă pe inimă pentru a salva o piesă.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Coada este goală.')+'</p>'
+ $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Apasă pe inimă pentru a salva o piesă.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Nu urmează nicio piesă.')+'</p>'
  // Rows are added in pages. The page count survives a refresh of the same view.
  const view=[tab,chosen,$('query').value,window.collectionLabel?.()].join('|')
  if(view!==shownView){shownView=view;shownRows=PAGE}

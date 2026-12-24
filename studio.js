@@ -1,5 +1,5 @@
 ;(()=>{
-const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Coadă','Sunet','Aspect','Backup'],views={}
+const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Urmează','Sunet','Aspect','Backup'],views={}
 const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
 const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5]}
@@ -147,11 +147,11 @@ window.editTags=t=>{
 }
 function newList(name,items){if(name.trim()&&items.length)put('p_'+crypto.randomUUID(),{name:name.trim(),keys:items.map(keyOf)})}
 function lineup(){
- if(window.castPlayer){note('Oprește Google Cast pentru a edita coada.');return}
+ if(window.castPlayer){note('Oprește Google Cast pentru a schimba lista.');return}
  const rest=queue.slice(queue.indexOf(current)+1)
- title('În continuare · '+rest.length+' piese')
+ title(rest.length?'Piese care urmează · '+rest.length:'Nu urmează nicio piesă')
  note('Durată cunoscută: '+fmt(rest.reduce((s,t)=>s+meta(t).duration,0)))
- function changed(){resetShuffle();remember(false);render();show('Coadă')}
+ function changed(){resetShuffle();remember(false);render();show('Urmează')}
  function shift(i,j){if(j<=queue.indexOf(current)||j>=queue.length)return;queue.splice(j,0,...queue.splice(i,1));changed()}
  let drag
  for(const t of rest){
@@ -162,11 +162,11 @@ function lineup(){
   el('span',meta(t).name,row)
   act('↑',()=>shift(i,i-1),row).ariaLabel='Mută sus'
   act('↓',()=>shift(i,i+1),row).ariaLabel='Mută jos'
-  act('×',()=>{queue.splice(i,1);changed()},row).ariaLabel='Scoate din coadă'
+  act('×',()=>{queue.splice(i,1);changed()},row).ariaLabel='Scoate din listă'
  }
  act('Golește ce urmează',()=>{queue=queue.slice(0,queue.indexOf(current)+1);changed()})
- const name=field('Nume playlist','Coada mea')
- act('Salvează coada ca playlist',()=>{if(!name.value.trim()||!queue.length)return;newList(name.value,queue);render();notify('Playlist salvat.')})
+ const name=field('Nume playlist','Lista mea')
+ act('Salvează lista ca playlist',()=>{if(!name.value.trim()||!queue.length)return;newList(name.value,queue);render();notify('Playlist salvat.')})
  act('Exportă M3U',()=>download('Unda.m3u','#EXTM3U\n'+queue.map(t=>'#EXTINF:'+Math.round(meta(t).duration)+','+meta(t).name.replace(/[\r\n]/g,' ')+'\n'+(t.file?.name||t.src||t.name)).join('\n')))
  note('M3U conține nume de fișiere și linkuri complete. Păstrează-l privat.')
 }
@@ -595,7 +595,7 @@ function backup(){
  if(navigator.storage?.persist)act('Solicită stocare persistentă',async()=>notify(await navigator.storage.persist().catch(()=>false)?'Stocare persistentă activă.':'Browserul nu a acordat permisiunea.'))
 }
 window.metadataReady=t=>{if(t===current)window.tuneStudio?.()}
-Object.assign(views,{'Redare':playTools,'Bibliotecă':library,'Coadă':lineup,'Sunet':sound,'Aspect':appearance,'Backup':backup})
+Object.assign(views,{'Redare':playTools,'Bibliotecă':library,'Urmează':lineup,'Sunet':sound,'Aspect':appearance,'Backup':backup})
 window.studioKit={cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
 paint()
 })()
