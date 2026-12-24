@@ -97,6 +97,7 @@ function releaseArt(t){
  if(art)URL.revokeObjectURL(art)
  albumInfo.delete(t);tRows.delete(t);reading.delete(t)
  tagCache('readwrite',s=>s.delete(keyOf(t))).catch(()=>{})
+ window.forgetQuality?.(t)
 }
 document.addEventListener('input',e=>{if(e.target.type==='range')fillSlider(e.target)})
 function fillSlider(slider){

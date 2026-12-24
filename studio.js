@@ -3,7 +3,7 @@ const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Coadă'
 const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
 const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5]}
-const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false}
+const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
 const validEq=v=>Array.isArray(v)&&v.length===10&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=6)
 const inRange=(k,v)=>Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1]
 // Accepts only known, valid settings. Used for stored data and for backups.
@@ -13,6 +13,8 @@ function adopt(source){
   const v=source[k]
   if(k==='theme'?Object.hasOwn(themes,v):k==='style'?styles.includes(v):k==='eq'?validEq(v):limits[k]?inRange(k,v):typeof cfg[k]==='boolean'&&typeof v==='boolean')cfg[k]=v
  }
+ if(Array.isArray(source.tunings))cfg.tunings=source.tunings.filter(t=>typeof t?.name==='string'&&[t.bass,t.treble].every(v=>Number.isFinite(v)&&Math.abs(v)<=9)).slice(0,30)
+ if(cfg.tunings.some(t=>t.name===source.tuning))cfg.tuning=source.tuning
  if(Array.isArray(source.saved))cfg.saved=source.saved.filter(p=>typeof p?.name==='string'&&validEq(p.eq)&&['amp','bass','balance','width'].every(k=>inRange(k,p[k])))
 }
 try{adopt(JSON.parse(localStorage.undaStudio||'{}'))}catch{}
@@ -48,10 +50,23 @@ function show(name='Redare'){
  if(!dialog.open)dialog.showModal()
  $('studioTabs').replaceChildren();panel.replaceChildren();notify('')
  for(const page of pages)act(page,()=>show(page),$('studioTabs')).classList.toggle('on',name===page)
- views[name]()
+ $('studioHeading').textContent=name;$('studioBack').hidden=$('studioTabs').hidden=name==='Meniu'
+ views[name]();foldSections()
+ $('studioTabs').querySelector('.on')?.scrollIntoView({block:'nearest',inline:'center'})
  dialog.scrollTop=0
 }
 window.showStudio=show
+// Less used sections start folded and remember their state while the app runs.
+const folded=new Map(['Egalizator suplimentar','Tranziții locale','Taste rapide','Istoric recent'].map(t=>[t,true]))
+function foldSections(){
+ for(const h of [...panel.querySelectorAll(':scope>h3')]){
+  const name=h.textContent;if(!folded.has(name))continue
+  const box=document.createElement('details'),head=document.createElement('summary');head.textContent=name
+  const rest=[];for(let n=h.nextElementSibling;n&&n.tagName!=='H3';n=n.nextElementSibling)rest.push(n)
+  h.replaceWith(box);box.append(head,...rest);box.open=!folded.get(name)
+  box.ontoggle=()=>folded.set(name,!box.open)
+ }
+}
 for(const b of document.querySelectorAll('.studioOpen'))b.onclick=()=>show(b.closest('section')?'Bibliotecă':'Redare')
 $('advanced').onclick=()=>{$('settings').close();show('Sunet')}
 $('quality').onclick=()=>show('Sunet')
@@ -156,17 +171,36 @@ function lineup(){
  note('M3U conține nume de fișiere și linkuri complete. Păstrează-l privat.')
 }
 let startA,endB,sleep=0,sleepEnd=false,timer
-function cancelTimer(){clearTimeout(timer);sleep=0;sleepEnd=false}
-let fading
-// Lower the volume over a few seconds, then restore it for the next start.
+function cancelTimer(){clearTimeout(timer);sleep=0;sleepEnd=false;window.sleepChanged?.()}
+let fading=null
+// Fade over six seconds, then pause. Phones ignore element volume, so tracks in
+// the processing path fade through their gain instead.
 function stopTimer(fade=false){
  cancelTimer()
  if(window.castPlayer){window.castPlayer.pause();return message('Temporizator încheiat.')}
  if(fading)return
- const player=a,volume=a.volume;let step=0
- const finish=()=>{clearInterval(fading);fading=null;player.pause();player.volume=volume;message('Temporizator încheiat.')}
- if(!fade||a.paused||document.hidden)return finish()
- fading=setInterval(()=>{if(player!==a||a.paused||++step>=24)return finish();player.volume=volume*(1-step/24)},250)
+ const player=a,volume=a.volume,gain=a===processed?inputs.get(a):null;let step=0
+ const finish=()=>{
+  clearInterval(fading);fading=null
+  a.pause();player.pause();player.volume=volume;if(gain)restoreGain(player)
+  message('Temporizator încheiat.')
+ }
+ if(!fade||a.paused)return finish()
+ unstage()
+ if(gain){const now=graph.ctx.currentTime;gain.cancelScheduledValues(now);gain.setValueAtTime(1,now);gain.linearRampToValueAtTime(0,now+5.8)}
+ const end=Date.now()+6000
+ fading=setInterval(()=>{
+  if(player!==a||a.paused||Date.now()>=end)return finish()
+  if(!gain)player.volume=volume*Math.max(0,(end-Date.now())/6000)
+ },250)
+}
+function startSleep(ms){
+ cancelTimer();sleep=Date.now()+ms;timer=setTimeout(()=>stopTimer(true),ms);window.sleepChanged?.()
+}
+window.sleepTimer={
+ start:startSleep,cancel:()=>cancelTimer(),
+ atEnd(){cancelTimer();sleepEnd=true;repeatMode='off';updateRepeat();window.sleepChanged?.()},
+ get until(){return sleep},get end(){return sleepEnd}
 }
 window.stopAtEnd=()=>{
  // B can sit closer to the end than one timeupdate interval.
@@ -221,67 +255,108 @@ function playTools(){
   if(startA!=null&&!endB)act('Anulează punctul A',()=>{startA=null;show('Redare')})
  }
  window.playExtras?.()
- title('Temporizator')
- const minutes=choice('Oprește după',[15,30,45,60,90],30,()=>{})
- act('Pornește temporizatorul (minute)',()=>{cancelTimer();sleep=Date.now()+Number(minutes.value)*60000;timer=setTimeout(()=>stopTimer(true),Number(minutes.value)*60000);show('Redare')})
- if(!window.castPlayer)act('Oprește la finalul piesei',()=>{cancelTimer();sleepEnd=true;repeatMode='off';updateRepeat();show('Redare')})
- if(sleep||sleepEnd)act('Anulează · '+(sleepEnd?'la final':new Date(sleep).toLocaleTimeString('ro-RO')),()=>{cancelTimer();show('Redare')})
  if(matchMedia('(hover:hover)').matches){
   title('Taste rapide')
   note('Spațiu redare · ← → 10 secunde · Shift + ← → piesa · M fără sunet · L favorite · F ecran complet · / căutare')
  }
- title('Istoric')
+ title('Confidențialitate')
  check('Ascultare privată', 'private',()=>window.privateMode=cfg.private)
+ title('Istoric recent')
  note('Redări totale pe dispozitiv · '+tracks.reduce((s,t)=>s+(stat(t).plays||0),0))
  for(const t of tracks.filter(t=>stat(t).last).sort((a,b)=>stat(b).last-stat(a).last).slice(0,15))note(meta(t).name+' · '+new Date(stat(t).last).toLocaleString('ro-RO'))
 }
-const bands=[31,62,125,250,500,1000,2000,4000,8000,16000],inputs=new Map()
+const bands=[31,62,125,250,500,1000,2000,4000,8000,16000],inputs=new Map(),levels=new Map()
 let fx,readyTrack,readyURL,mixing=false
 function local(t){return !!t&&(!!t.file||t.id.startsWith('demo'))}
 window.inputMixer=ctx=>{
  const mix=ctx.createGain()
  for(const player of [processed,spare]){
-  const gain=ctx.createGain()
-  ctx.createMediaElementSource(player).connect(gain).connect(mix)
-  inputs.set(player,gain.gain)
+  const gain=ctx.createGain(),level=ctx.createGain()
+  ctx.createMediaElementSource(player).connect(level).connect(gain).connect(mix)
+  inputs.set(player,gain.gain);levels.set(player,level.gain)
  }
  return mix
 }
 window.extraAudio=(ctx,tail)=>{
+ const mixed=ctx.createGain();tail.connect(mixed)
+ const highs=highBand(ctx,tail,mixed);tail=mixed
  const filters=bands.map(hz=>{
   const n=ctx.createBiquadFilter();n.frequency.value=Math.min(hz,ctx.sampleRate*.45);n.type='peaking';n.Q.value=1.35
   tail=tail.connect(n);return n
  })
  const shelf=ctx.createBiquadFilter();shelf.type='lowshelf';shelf.frequency.value=95
- const gain=ctx.createGain(),pan=ctx.createStereoPanner(),comp=ctx.createDynamicsCompressor()
+ const treble=ctx.createBiquadFilter();treble.type='highshelf';treble.frequency.value=2800
+ const gain=ctx.createGain(),pan=ctx.createStereoPanner(),guard=ctx.createGain(),out=ctx.createGain()
  const split=ctx.createChannelSplitter(2),join=ctx.createChannelMerger(2)
  const stereo=ctx.createGain();stereo.channelCount=2;stereo.channelCountMode='explicit'
- tail.connect(shelf).connect(gain).connect(stereo).connect(split)
+ tail.connect(shelf).connect(treble).connect(gain).connect(stereo).connect(split)
  const matrix=[]
  for(let i=0;i<2;i++)for(let j=0;j<2;j++){
   const n=ctx.createGain();split.connect(n,i);n.connect(join,0,j);matrix.push(n)
  }
- join.connect(pan).connect(comp)
- fx={filters,shelf,gain,pan,comp,matrix,ctx}
- return comp
+ join.connect(pan).connect(guard).connect(out)
+ // Transparent below -1 dBTP. Without worklet support, reserved headroom protects alone.
+ ctx.audioWorklet?.addModule('limiter.js').then(()=>{
+  const node=new AudioWorkletNode(ctx,'unda-limiter',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'})
+  node.port.onmessage=e=>window.limiterReport?.(e.data)
+  guard.disconnect(out);guard.connect(node).connect(out)
+ }).catch(()=>{})
+ fx={filters,shelf,treble,gain,pan,matrix,ctx,highs}
+ return out
 }
-window.extraEnabled=()=>!!((cfg.auto&&current?.file)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade)
-window.tuneStudio=()=>{
+// Rebuilds a little of the band removed by strong lossy coding: harmonics of the
+// octave below the limit, added only above it.
+function highBand(ctx,input,sum){
+ const db=q=>20*Math.log10(q),nodes=[],level=ctx.createGain();level.gain.value=.15
+ const add=(type,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.Q.value=db(q);nodes.push(n);return n}
+ const low=[add('highpass',.5412),add('highpass',1.3066)],top=[add('lowpass',.5412),add('lowpass',1.3066)]
+ const shape=ctx.createWaveShaper();shape.curve=Float32Array.from({length:2049},(_,i)=>Math.abs(i/1024-1));shape.oversample='4x'
+ const pass=[.5098,.6013,.9,2.5629].map(q=>add('highpass',q))
+ ;[...low,...top,shape,...pass,level].reduce((x,y)=>(x.connect(y),y));level.connect(sum)
+ let on=0
+ return cutoff=>{
+  cutoff=cutoff&&cutoff<ctx.sampleRate*.45?cutoff:0
+  if(cutoff===on)return
+  if(cutoff){for(const n of low)n.frequency.value=cutoff*.475;for(const n of top)n.frequency.value=cutoff*.98;for(const n of pass)n.frequency.value=cutoff}
+  if(cutoff&&!on)input.connect(low[0]);if(!cutoff&&on)input.disconnect(low[0])
+  on=cutoff
+ }
+}
+window.extraEnabled=()=>!!((cfg.auto&&current?.file)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.missingHighs?.(current)||window.tuningNow?.())
+window.tuneStudio=slow=>{
  if(!fx)return
- const {filters,shelf,gain,pan,comp,matrix,ctx}=fx
+ const {filters,shelf,treble,gain,pan,matrix,highs,ctx}=fx,plain=window.isComparing?.()
  const set=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.02)
- filters.forEach((f,i)=>set(f.gain,cfg.eq[i]))
- set(shelf.gain,cfg.bass);set(pan.pan,cfg.balance/100)
- const w=cfg.width/100
+ const tuning=window.tuningNow?.(),bass=cfg.bass+(tuning?.bass||0),high=tuning?.treble||0
+ filters.forEach((f,i)=>set(f.gain,plain?0:cfg.eq[i]))
+ set(shelf.gain,plain?0:bass);set(treble.gain,plain?0:high);set(pan.pan,plain?0:cfg.balance/100)
+ const w=plain?1:cfg.width/100
  matrix.forEach((n,i)=>set(n.gain,(1+(i===0||i===3?w:-w))/2))
- const tag=albumInfo.get(current)?.gain
- const replay=cfg.auto&&Number.isFinite(tag)?Math.max(-24,Math.min(0,tag)):0
- const reserve=Math.max(0,...cfg.eq)+Math.max(cfg.bass,0)
- set(gain.gain,10**((cfg.amp+replay-reserve)/20)/Math.max(1,w))
- const auto=cfg.auto&&!Number.isFinite(tag)
- set(comp.threshold,auto?-20:-2);set(comp.knee,auto?10:1);set(comp.ratio,auto?3:16)
- set(comp.attack,.004);set(comp.release,.35)
+ highs(plain?0:window.missingHighs?.(current)||0)
+ const reserve=tuning?.reserve??Math.max(0,...cfg.eq)+Math.max(0,bass)+Math.max(0,high)
+ // Equal loudness: for the tuning test, and for the comparison without effects.
+ let match=0
+ if(window.responseLevel){
+  const own=[{type:'lowshelf',frequency:95,gain:bass},{type:'highshelf',frequency:2800,gain:high}]
+  if(tuning?.reserve)match=-responseLevel(ctx,own)
+  else if(plain)match=responseLevel(ctx,[...own,...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]})),...hz.map((frequency,i)=>({type:i===0?'lowshelf':i===4?'highshelf':'peaking',frequency,Q:.85,gain:presets[mode]?.[i]||0}))])
+ }
+ set(gain.gain,10**((cfg.amp+match-reserve)/20)/Math.max(1,cfg.width/100))
+ setLevel(processed,current,slow);if(readyTrack)setLevel(spare,readyTrack)
 }
+function setLevel(player,t,slow){
+ const p=levels.get(player);if(!p)return
+ const v=10**((window.levelOf?.(t)||0)/20),now=fx.ctx.currentTime,last=p.unda
+ if(last&&last.t===t&&last.v===v)return
+ p.unda={t,v}
+ p.cancelScheduledValues(now)
+ if(slow&&!player.paused)p.setTargetAtTime(v,now,1.2);else p.setValueAtTime(v,now)
+}
+// A gain that is measured while the track plays is approached slowly.
+window.applyLevels=slow=>{
+ if(fx&&a===processed)window.tuneStudio(slow)
+}
+window.refreshSound=full=>{if(current&&!window.castPlayer&&!window.airRouting){if(full)applyMode(suspendedMode||mode);else if(a===processed&&graph){tune(graph,presets[mode]||[0,0,0,0,0],true);window.tuneStudio()}else applyMode(mode)}}
 function restoreGain(player,value=1){
  const g=inputs.get(player)
  if(g){g.cancelScheduledValues(0);g.value=value}
@@ -298,7 +373,7 @@ function upcoming(){
  return queue.slice(queue.indexOf(current)+1).find(t=>!missing(t))||(repeatMode==='all'?queue.find(t=>!missing(t)):null)
 }
 function transition(){
- if(a!==processed||a.paused||!inputs.has(a)||!isFinite(a.duration)||window.castPlayer)return
+ if(fading||a!==processed||a.paused||!inputs.has(a)||!isFinite(a.duration)||window.castPlayer)return
  const left=(a.duration-a.currentTime)/a.playbackRate,next=upcoming()
  if(!(cfg.overlap||cfg.continuous)||!local(next)||next===current||next!==readyTrack&&readyTrack)unstage()
  if(!(cfg.overlap||cfg.continuous)||!local(next)||next===current||left>cfg.overlap+6)return
@@ -306,6 +381,7 @@ function transition(){
   readyTrack=next
   spare.preload='auto';spare.muted=a.muted;spare.volume=a.volume;spare.src=next.file?(readyURL=URL.createObjectURL(next.file)):next.src
   spare.load()
+  setLevel(spare,next)
   const at=window.resumeAt(next)
   if(at)spare.currentTime=at
  }
@@ -357,7 +433,7 @@ function reconfigure(){
 function sound(){
  title('Traseu audio')
  const processing=a===processed&&graph&&!window.castPlayer&&!window.airRouting
- const effects=processing?[cfg.auto&&current?.file&&(Number.isFinite(albumInfo.get(current)?.gain)?'ReplayGain':'Uniformizare'),cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
+ const effects=processing?[cfg.auto&&current?.file&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte refăcute',cfg.tuning&&'Acordaj '+cfg.tuning,cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
  const path=el('ol','',panel,'path')
  for(const [name,value] of [
   ['Fișier original',$('quality').textContent],
@@ -369,12 +445,12 @@ function sound(){
  if(!processing&&!window.castPlayer&&!window.airRouting)note('Redare directă, fără procesare în Unda.')
  if(window.castPlayer||window.airRouting||!local(current)){note('Procesarea se aplică pieselor locale, pe acest dispozitiv.');return}
  check('Uniformizare automată','auto',reconfigure)
- note('Pentru fișiere importate. Folosește ReplayGain când există, altfel compresie dinamică. Dezactivează pentru redare fără uniformizare.')
+ note('Pentru fișiere importate. Unda măsoară fiecare piesă și aplică un singur nivel fix, fără compresie. Dinamica originală se păstrează.')
  const knob=(label,key,min,max,unit)=>range(label,min,max,cfg[key],v=>{cfg[key]=v;reconfigure()},unit)
  knob('Preamplificare','amp',-12,3,' dB');knob('Bas','bass',0,6,' dB')
  knob('Balans','balance',-100,100,'%');knob('Stereo','width',0,150,'%')
  title('Egalizator suplimentar')
- note('10 benzi aplicate peste profilul de bază. Am redus nivelul pentru a limita distorsiunile.')
+ note('10 benzi aplicate peste profilul de bază. Nivelul scade cu cât ridici benzile, pentru a evita distorsiunile.')
  bands.forEach((f,i)=>range((f<1000?f:f/1000+'k')+' Hz',-6,6,cfg.eq[i],v=>{cfg.eq[i]=v;reconfigure()},' dB'))
  const name=field('Nume profil')
  act('Salvează profil',()=>{
@@ -393,7 +469,7 @@ function sound(){
  knob('Crossfade','overlap',0,12,' s');knob('Pornire lină','fade',0,5,' s')
  note('Tranzițiile depind de format și de permisiunile browserului. Pe telefon, redarea în fundal poate limita suprapunerea.')
  act('Oprește toate efectele',()=>{
-  Object.assign(cfg,{amp:0,bass:0,balance:0,width:100,eq:Array(10).fill(0),auto:false,overlap:0,fade:0,continuous:false})
+  Object.assign(cfg,{amp:0,bass:0,balance:0,width:100,eq:Array(10).fill(0),auto:false,overlap:0,fade:0,continuous:false,restore:false,tuning:''})
   persist();unstage();applyMode('Original');show('Sunet')
  })
 }
@@ -497,7 +573,7 @@ function backup(){
     if(stats&&!getData('stats_'+key))put('stats_'+key,stats,false)
    }
    // Settings already chosen on this device have priority.
-   if(settings?.studio&&!localStorage.undaStudio){adopt(settings.studio);persist();paint();window.privateMode=cfg.private}
+   if(settings?.studio&&!localStorage.undaStudio){const {awake}=cfg;adopt(settings.studio);cfg.awake=awake;persist();window.refreshAwake?.();paint();window.privateMode=cfg.private}
    const eq=settings?.sound
    if(eq&&!localStorage.undaSound&&Object.hasOwn(presets,eq.mode)){
     if(eq.manual?.length===5&&eq.manual.every(v=>Number.isFinite(v)&&Math.abs(v)<=6))presets.Manual=eq.manual
@@ -520,6 +596,6 @@ function backup(){
 }
 window.metadataReady=t=>{if(t===current)window.tuneStudio?.()}
 Object.assign(views,{'Redare':playTools,'Bibliotecă':library,'Coadă':lineup,'Sunet':sound,'Aspect':appearance,'Backup':backup})
-window.studioKit={cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,meta,stat,finite,download,newList,squareCover}
+window.studioKit={cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
 paint()
 })()

@@ -224,6 +224,39 @@ async function wave(){
 for(const p of [direct,processed,spare])p.addEventListener('loadedmetadata',()=>{if(p===a)wave()})
 new MutationObserver(()=>{if(waveTrack!==current){waveTrack=null;wave()}}).observe($('song'),{childList:true})
 
+// --- Sleep timer: one tap in the player opens it, one more starts it
+const box=$('sleepBox'),timerOf=window.sleepTimer
+const clockOf=at=>new Date(at).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})
+const leftOf=()=>Math.max(1,Math.ceil((timerOf.until-Date.now())/60000))
+let ticking
+function paintSleep(){
+ const on=!!(timerOf.until||timerOf.end),left=timerOf.until?leftOf():0
+ $('sleep').classList.toggle('on',on)
+ $('sleepLabel').textContent=timerOf.until?(left<60?left+' min':Math.floor(left/60)+' h '+String(left%60).padStart(2,'0')):timerOf.end?'La final':'Somn'
+ $('sleep').setAttribute('aria-label',on?'Temporizator de somn activ, '+(left?'mai sunt '+left+' minute':'la finalul piesei'):'Temporizator de somn')
+ $('sleepActive').hidden=!on;$('sleepLess').hidden=$('sleepMore').hidden=!timerOf.until;$('sleepLess').disabled=left<=15
+ $('sleepInfo').textContent=timerOf.until?'Muzica se oprește la '+clockOf(timerOf.until)+' · mai sunt '+left+' min':timerOf.end?'Muzica se oprește la finalul piesei':'Când să se oprească muzica?'
+ $('sleepTrack').hidden=!!window.castPlayer
+ clearInterval(ticking);if(timerOf.until)ticking=setInterval(paintSleep,5000)
+}
+window.sleepChanged=paintSleep
+window.openSleep=()=>{paintSleep();box.showModal()}
+$('sleep').onclick=window.openSleep
+const startIn=min=>{timerOf.start(min*60000);box.close();message('Muzica se oprește la '+clockOf(timerOf.until)+'.')}
+for(const min of [15,30,45,60,90,120])button($('sleepTimes'),min<60?min+' min':min%60?'1 h 30':min/60+(min===60?' oră':' ore'),()=>startIn(min))
+$('sleepTrack').onclick=()=>{timerOf.atEnd();box.close();message('Muzica se oprește la finalul piesei.')}
+$('sleepMore').onclick=()=>timerOf.start(timerOf.until-Date.now()+900000)
+$('sleepLess').onclick=()=>timerOf.start(timerOf.until-Date.now()-900000)
+$('sleepOff').onclick=()=>{timerOf.cancel();box.close();message('Temporizator oprit.')}
+$('sleepAt').onsubmit=e=>{
+ e.preventDefault()
+ const [h,m]=$('sleepClock').value.split(':').map(Number);if(!Number.isFinite(h)||!Number.isFinite(m))return
+ const at=new Date();at.setHours(h,m,0,0);if(at<=Date.now())at.setDate(at.getDate()+1)
+ startIn((at-Date.now())/60000)
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintSleep()})
+paintSleep()
+
 // --- Car mode: large controls and, where possible, the screen stays on
 const car=$('car');let lock
 $('carPrev').innerHTML=I.SkipBack;$('carNext').innerHTML=I.SkipForward
@@ -240,5 +273,35 @@ car.onclose=()=>{lock?.release().catch(()=>{});lock=null}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&car.open)keepAwake()})
 const watcher=new MutationObserver(()=>{if(car.open)paintCar()})
 for(const id of ['song','artist','cover','play'])watcher.observe($(id),{childList:true,attributes:true,attributeFilter:['src','aria-label']})
-window.playExtras=()=>act('Mod auto',window.openCar)
+window.playExtras=()=>{
+ act('Mod auto',window.openCar)
+ title('Ecran și repaus')
+ if(!navigator.wakeLock)return note('Acest browser nu permite blocarea repausului. Folosește o versiune recentă de Chrome, Edge, Safari sau Firefox.')
+ window.studioKit.check('Ține dispozitivul treaz în timpul redării','awake',refreshAwake)
+ const state=el('p',awakeText());state.id='awakeState';state.setAttribute('role','status')
+ note('Funcționează cât timp Unda este vizibilă. La pauză, dispozitivul poate intra din nou în repaus.')
+}
+
+// --- No sleep while music plays on screen. The browser drops the lock when the
+// page is hidden, so it is requested again on return.
+let awakeLock=null,asking=false,refused=false
+const wantsAwake=()=>cfg.awake&&!document.hidden&&!a.paused&&!a.ended&&!window.castPlayer
+const awakeText=()=>awakeLock?'Repausul este blocat acum':refused&&wantsAwake()?'Sistemul a refuzat blocarea. Verifică modul de economisire a energiei.':cfg.awake?'Se activează la redare':'Oprit'
+async function refreshAwake(){
+ if(!navigator.wakeLock||asking)return
+ if(wantsAwake()&&!awakeLock){
+  asking=true
+  try{
+   const got=await navigator.wakeLock.request('screen');refused=false;awakeLock=got
+   got.addEventListener('release',()=>{if(awakeLock===got)awakeLock=null;refreshAwake()})
+  }catch{refused=true}
+  asking=false
+  // Playback may have stopped while the request was pending.
+  if(awakeLock&&!wantsAwake())refreshAwake()
+ }else if(!wantsAwake()&&awakeLock){const old=awakeLock;awakeLock=null;old.release().catch(()=>{})}
+ const o=$('awakeState');if(o)o.textContent=awakeText()
+}
+window.refreshAwake=refreshAwake
+for(const p of [direct,processed,spare])for(const n of ['playing','pause','ended','emptied'])p.addEventListener(n,refreshAwake)
+document.addEventListener('visibilitychange',refreshAwake)
 })()

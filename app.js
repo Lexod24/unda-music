@@ -208,9 +208,12 @@ player.onended=()=>{
 }
 player.onerror=()=>player===a&&current&&message('Fișier inaccesibil sau format incompatibil.')
 }
-if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>window.castPlayer?window.castPlayer.pause():a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),seekforward:e=>seekTo((window.castPlayer?.time()??a.currentTime)+(e.seekOffset||10)),seekbackward:e=>seekTo((window.castPlayer?.time()??a.currentTime)-(e.seekOffset||10)),stop:()=>{if(window.castPlayer)return window.castPlayer.stop();a.pause();seekTo(0)}})){
+if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>window.castPlayer?window.castPlayer.pause():a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),stop:()=>{if(window.castPlayer)return window.castPlayer.stop();a.pause();seekTo(0)}})){
  try{ms.setActionHandler(action,handler)}catch{}
 }
+// iOS shows ±10 s instead of previous/next when these two have handlers.
+// Seeking stays available on the progress bar, through seekto.
+if(ms)for(const action of ['seekforward','seekbackward'])try{ms.setActionHandler(action,null)}catch{}
 $('query').oninput=render
 const tabs=[...document.querySelectorAll('nav button')]
 tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(x=>x.classList.toggle('on',x===b));render()})
@@ -339,7 +342,7 @@ function tune(g,values,smooth){
  // Reserve headroom for overlapping boosts, including between band centres.
  const margin=values.reduce((sum,v)=>sum+Math.max(0,v),0)+1
  adjust(g.trim.gain,10**(-margin/20))
- g.filters.forEach((node,i)=>adjust(node.gain,values[i]))
+ g.filters.forEach((node,i)=>adjust(node.gain,window.isComparing?.()?0:values[i]))
 }
 function route(){
  let target=direct
@@ -347,7 +350,7 @@ function route(){
  if(!forceDirect&&(mode!=='Original'||window.extraEnabled?.()||!direct.captureStream)&&local){
  try{
  if(!graph){
- let ctx=new AudioContext(window.undaSinkId?{sinkId:window.undaSinkId}:{})
+ let ctx=new AudioContext({latencyHint:'playback',...(window.undaSinkId?{sinkId:window.undaSinkId}:{})})
  graph=graphFor(ctx,window.inputMixer?inputMixer(ctx):ctx.createMediaElementSource(processed))
  window.watchAudioContext?.(ctx)
  }

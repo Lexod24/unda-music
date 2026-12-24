@@ -1,6 +1,6 @@
 ;(()=>{
 const body=document.body,phone=matchMedia('(max-width:760px) and (orientation:portrait)')
-const dock=[...$('dock').children],pages=['home','library','player','lists']
+const dock=[...$('dock').children].slice(0,4),pages=['home','library','player','lists']
 let page='home'
 const icons=['M3 10 12 3l9 7v11h-7v-7h-4v7H3Z','M4 4v16M9 4v16M14 4l5 16','M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4','M3 5h17M3 11h10M3 17h7m8-6v10m-5-5h10']
 dock.forEach((b,i)=>{
@@ -92,7 +92,7 @@ function home(){
   paintTrack(t,b)
   if(style==='hero')b.insertAdjacentHTML('beforeend',I.Play)
  }
- const tools=button(box,'Instrumente',()=>window.showStudio('Redare'),'homeTools')
+ window.homeShortcuts?.(box)
  if(current){heading('Continuă să asculți');card(box,current,queue,'hero')}
  const recent=resolveKeys(getData('playback')?.recent)
  const liked=tracks.filter(t=>t.like)
