@@ -51,6 +51,7 @@ window.selectionTools=box=>{
  queueMicrotask(mark)
  return true
 }
+window.markSelection=mark
 function mark(){if(picked)for(const r of $('rows').children)if(r.track){r.classList.toggle('chosen',picked.has(r.track));r.querySelector('.pick').setAttribute('aria-pressed',String(picked.has(r.track)))}}
 $('rows').addEventListener('click',e=>{
  if(!picked)return

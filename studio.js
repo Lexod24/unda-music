@@ -55,6 +55,7 @@ window.showStudio=show
 for(const b of document.querySelectorAll('.studioOpen'))b.onclick=()=>show(b.closest('section')?'Bibliotecă':'Redare')
 $('advanced').onclick=()=>{$('settings').close();show('Sunet')}
 $('quality').onclick=()=>show('Sunet')
+const order=new Intl.Collator('ro',{numeric:true}).compare
 const finite=n=>Number.isFinite(n)?n:0
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 function meta(t){
@@ -81,7 +82,7 @@ function rows(q){
  const rule=[()=>true,local,t=>!!t.src&&!local(t),missing,t=>dups.has(dup(t)),t=>!!stat(t).plays,t=>!stat(t).plays,t=>Date.now()-t.date<=2592e6,t=>albumInfo.get(t)?.lossless||/\.(flac|wav|aiff)$/i.test(t.file?.name||t.src),t=>meta(t).duration>1800,t=>Date.now()-stat(t).last>2592e6][filters.indexOf(filter)]
  list=list.filter(rule)
  if(filter==='Top 25')return list.sort((a,b)=>stat(b).plays-stat(a).plays).slice(0,25)
- const compare={'Titlu':(a,b)=>meta(a).name.localeCompare(meta(b).name,'ro'),'Artist':(a,b)=>meta(a).artist.localeCompare(meta(b).artist,'ro'),'Durată':(a,b)=>meta(b).duration-meta(a).duration,'Adăugate recent':(a,b)=>(b.date||0)-(a.date||0),'Frecvență':(a,b)=>(albumInfo.get(b)?.rate||0)-(albumInfo.get(a)?.rate||0)}[sort]
+ const compare={'Titlu':(a,b)=>order(meta(a).name,meta(b).name),'Artist':(a,b)=>order(meta(a).artist,meta(b).artist),'Durată':(a,b)=>meta(b).duration-meta(a).duration,'Adăugate recent':(a,b)=>(b.date||0)-(a.date||0),'Frecvență':(a,b)=>(albumInfo.get(b)?.rate||0)-(albumInfo.get(a)?.rate||0)}[sort]
  return compare?list.sort(compare):list
 }
 window.collection=rows
@@ -101,7 +102,7 @@ function library(){
   const k=groups[v];box.replaceChildren()
   const counts=new Map()
   for(const t of tracks){const n=meta(t)[k]||'Necunoscut';counts.set(n,(counts.get(n)||0)+1)}
-  for(const [n,c] of [...counts].sort((a,b)=>a[0].localeCompare(b[0],'ro')))act(n+' · '+c,()=>{filter='Toate';group=k;groupValue=n;apply()},box)
+  for(const [n,c] of [...counts].sort((a,b)=>order(a[0],b[0])))act(n+' · '+c,()=>{filter='Toate';group=k;groupValue=n;apply()},box)
  }
  choice('Categorie',Object.keys(groups),'Artiști',draw)
  const box=el('div','',panel,'groupBox');draw('Artiști')

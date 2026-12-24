@@ -33,18 +33,62 @@ function paintTrack(t,row){
 }
 function loadAlbum(t,row){
  if(!t.file||albumInfo.has(t))return
- tRows.set(t,row)
+ if(row)tRows.set(t,row)
  if(reading.has(t))return
  reading.add(t)
  jobs.push(t);pump()
 }
 const tRows=new WeakMap()
+// Every imported file is scanned, not only the visible rows: search, groups and
+// filters need the tags of the whole library.
+function scanTags(){for(const t of tracks)if(t.file&&!reading.has(t))loadAlbum(t)}
+// Tags and reduced covers are cached apart from the library, so that a start
+// does not parse every file again. The cache can be lost without consequences.
+let tagStore
+function tagCache(mode,run){
+ tagStore??=new Promise((ok,no)=>{
+  const op=indexedDB.open('unda-cache',1)
+  op.onupgradeneeded=()=>op.result.createObjectStore('tags')
+  op.onsuccess=()=>ok(op.result);op.onerror=()=>no(op.error)
+ })
+ return tagStore.then(base=>request(run(base.transaction('tags',mode).objectStore('tags'))))
+}
+const stamp=f=>f.name+':'+f.size+':'+f.lastModified
+async function smallCover(url){
+ const image=await createImageBitmap(await (await fetch(url)).blob()),side=Math.min(512,Math.max(image.width,image.height))
+ const c=document.createElement('canvas'),k=side/Math.max(image.width,image.height)
+ c.width=Math.max(1,Math.round(image.width*k));c.height=Math.max(1,Math.round(image.height*k))
+ c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close()
+ const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.86))
+ return blob.arrayBuffer()
+}
+const coverURL=bytes=>URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+async function readTags(t){
+ const id=stamp(t.file)
+ try{
+  const saved=await tagCache('readonly',s=>s.get(keyOf(t)))
+  if(saved?.id===id)return {...saved.info,art:saved.cover?coverURL(saved.cover):null}
+ }catch{}
+ const info=await readAlbum(t.file)
+ try{
+  let cover=null
+  if(info.art){cover=await smallCover(info.art);URL.revokeObjectURL(info.art);info.art=coverURL(cover)}
+  const {art,...rest}=info
+  await tagCache('readwrite',s=>s.put({id,info:rest,cover},keyOf(t)))
+ }catch{}
+ return info
+}
+let viewsTimer
+function tagsChanged(){
+ clearTimeout(viewsTimer)
+ viewsTimer=setTimeout(()=>{if(!running&&window.collectionLabel?.())render();else window.updateViews?.()},250)
+}
 function pump(){
  while(jobs.length&&running<2){
   const t=jobs.shift();running++
-  readAlbum(t.file).then(info=>{
+  readTags(t).then(info=>{
    if(!tracks.includes(t)){if(info.art)URL.revokeObjectURL(info.art);return}
-   albumInfo.set(t,info);paintTrack(t,tRows.get(t));window.updateViews?.();window.metadataReady?.(t)
+   albumInfo.set(t,info);paintTrack(t,tRows.get(t));tagsChanged();window.metadataReady?.(t)
   }).catch(()=>albumInfo.set(t,{})).finally(()=>{running--;pump()})
  }
 }
@@ -52,6 +96,7 @@ function releaseArt(t){
  const art=albumInfo.get(t)?.art
  if(art)URL.revokeObjectURL(art)
  albumInfo.delete(t);tRows.delete(t);reading.delete(t)
+ tagCache('readwrite',s=>s.delete(keyOf(t))).catch(()=>{})
 }
 document.addEventListener('input',e=>{if(e.target.type==='range')fillSlider(e.target)})
 function fillSlider(slider){

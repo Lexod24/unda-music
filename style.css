@@ -472,3 +472,5 @@ body.focusMode.idle{cursor:none}
 #carMain svg{width:52px;height:52px;fill:currentColor}
 #carMore button{min-height:70px;font-size:20px;border-radius:20px}
 @media(orientation:landscape) and (max-height:550px){#carCover{display:none}#car[open]{gap:12px}#carMore button{min-height:52px}}
+/* Reaches up over the last rows, so that the next page loads before the end. */
+.moreRows{height:800px;margin-top:-800px;pointer-events:none;visibility:hidden}

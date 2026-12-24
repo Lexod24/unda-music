@@ -70,9 +70,32 @@ function favorite(t){t.like=!t.like;save(t);publishTrack(t);render()}
 function render(){
  $('count').textContent=tracks.length+(tracks.length===1?' piesă':' piese')
  $('like').classList.toggle('liked',!!current?.like)
- drawTools();let list=visible()
+ drawTools();const list=visible()
+ scanTags()
  $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Apasă pe inimă pentru a salva o piesă.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Coada este goală.')+'</p>'
- for(let t of list){
+ // Rows are added in pages. The page count survives a refresh of the same view.
+ const view=[tab,chosen,$('query').value,window.collectionLabel?.()].join('|')
+ if(view!==shownView){shownView=view;shownRows=PAGE}
+ let at=0
+ const more=document.createElement('div');more.className='moreRows'
+ function fill(){
+  const end=Math.min(list.length,shownRows)
+  more.remove()
+  for(;at<end;at++)addRow(list[at],list)
+  if(at<list.length){$('rows').append(more);rowWatcher.observe(more)}
+  window.markSelection?.()
+ }
+ rowWatcher.disconnect();nextRows=()=>{shownRows=at+PAGE;fill()}
+ fill()
+ window.updateViews?.()
+}
+const PAGE=60
+let shownView='',shownRows=PAGE,nextRows=()=>{}
+const rowWatcher=new IntersectionObserver(entries=>{
+ if(!entries.some(e=>e.isIntersecting))return
+ rowWatcher.disconnect();nextRows()
+})
+function addRow(t,list){
  let r=document.createElement('div')
  r.className='row'+(t===current?' current':'')
  r.innerHTML='<button class=pick><img alt="" src="'+t.art+'.jpg"><div class=title><b></b><small></small></div></button><time>'+fmt(t.duration)+'</time><button aria-label="Favorite" class="'+(t.like?'liked':'')+'">'+I.Heart+'</button><button class="more" aria-label="Opțiuni piesă" aria-haspopup="dialog">•••</button>'
@@ -89,8 +112,6 @@ function render(){
  })
  for(const b of r.querySelectorAll('button:not(.pick)'))b.title=b.ariaLabel
  $('rows').append(r)
- }
- window.updateViews?.()
 }
 function select(t,start=true,offset=0,prepared=false){
  if(start&&!prepared)restoreEffects()
@@ -237,6 +258,7 @@ async function importMusic(files,links='',handle){
  if(handle){await write('folder',handle);folderHandle=handle;updateFolder()}
  $('urls').value='';$('modal').close();$('query').value='';window.resetCollection?.();tabs[0].click()
  if(a.paused&&added.length&&!getData('playback')){queue=tracks.slice();select(added[0],false)}else queue.push(...added)
+ if(added.length)navigator.storage?.persist?.().catch(()=>{})
  message('Piese noi: '+added.length+(bad?' • Intrări omise: '+bad:''))
  }catch(e){$('error').textContent=e.message+' Verifică și spațiul local disponibil.';render()}
 }
