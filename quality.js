@@ -45,9 +45,9 @@ window.analyse=t=>{
  if(busy.has(t))return busy.get(t)
  const key='q1_'+keyOf(t),id=t.file?stamp(t.file):t.id
  const run=async()=>{
-  try{const saved=await tagCache('readonly',s=>s.get(key));if(saved?.id===id){known.set(t,saved.result);return saved.result}}catch{}
+  try{const saved=await tagCache('readonly',s=>s.get(key));if(saved?.id===id){known.set(t,saved.result);if(saved.result.spectrum!==undefined)return saved.result;window.applyLevels?.()}}catch{}
   if(!tracks.includes(t))return null
-  const result=await measure(slices(t));known.set(t,result)
+  const old=known.get(t),result=old?await measure(slices(t)).catch(()=>({...old,spectrum:null})):await measure(slices(t));known.set(t,result)
   tagCache('readwrite',s=>s.put({id,result},key)).catch(()=>{})
   return result
  }
@@ -73,19 +73,38 @@ window.missingHighs=t=>{const q=known.get(t);return cfg.restore&&q&&q.cutoff<175
 
 // --- Perceived level of a response, for pink-like music with K weighting.
 const grid=Float32Array.from({length:96},(_,i)=>25*(18000/25)**(i/95))
-const weights=(()=>{
- const p=10**(0/20),w=grid.map(f=>{const hp=(f*f)/(f*f+38*38),shelf=1+(10**(4/20)-1)*(f*f)/(f*f+1500*1500);return (hp*shelf*p)**2}),sum=w.reduce((x,y)=>x+y,0)
- return w.map(v=>v/sum)
+const hearing=(()=>{
+ return grid.map(f=>{const hp=(f*f)/(f*f+38*38),shelf=1+(10**(4/20)-1)*(f*f)/(f*f+1500*1500);return (hp*shelf)**2})
 })()
-window.responseLevel=(ctx,bands)=>{
+const share=w=>{const sum=w.reduce((x,y)=>x+y,0);return w.map(v=>v/sum)}
+const weights=share(Array.from(hearing)),own=new WeakMap(),energy=new WeakMap()
+// The same curve changes a bright track and a dark track differently.
+function weightsOf(t){
+ const q=t&&known.get(t);if(q?.spectrum?.length!==96)return weights
+ if(!own.has(q))own.set(q,share(q.spectrum.map((v,i)=>10**(v/10)*hearing[i])))
+ return own.get(q)
+}
+function energyOf(t){
+ const q=t&&known.get(t);if(q?.spectrum?.length!==96)return null
+ if(!energy.has(q))energy.set(q,share(q.spectrum.map(v=>10**(v/10))))
+ return energy.get(q)
+}
+window.toneResponse=(ctx,bands)=>{
  const total=new Float64Array(grid.length).fill(1),mag=new Float32Array(grid.length),phase=new Float32Array(grid.length)
  for(const {type,frequency,Q=1,gain} of bands)if(gain){
   const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=frequency;n.Q.value=Q;n.gain.value=gain
   n.getFrequencyResponse(grid,mag,phase);for(let i=0;i<total.length;i++)total[i]*=mag[i]**2
  }
- let sum=0,peak=0;for(let i=0;i<total.length;i++){sum+=total[i]*weights[i];peak=Math.max(peak,total[i])}
- return {level:10*Math.log10(sum),peak:Math.max(0,10*Math.log10(peak))}
+ return total
 }
+window.responseLevel=(total,t)=>{
+ const heard=w=>10*Math.log10(total.reduce((s,v,i)=>s+v*w[i],0)),usual=heard(weights)
+ // Peaks grow about as much as the energy of the track. Unknown track: worst case.
+ const most=Math.max(0,10*Math.log10(Math.max(...total))),real=energyOf(t),peak=real?Math.min(most,heard(real)+1):most
+ return {level:Math.max(usual-5,Math.min(usual+5,heard(weightsOf(t)))),peak}
+}
+// Free space above the peaks of a track, once its own level is applied.
+window.headroomOf=t=>{const q=known.get(t);return Number.isFinite(q?.peak)?Math.max(0,Math.min(8,CEILING-q.peak-levelOf(t))):2}
 
 // --- Follow playback: measure the current track, then prepare the next one.
 let limiting=0

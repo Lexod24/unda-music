@@ -369,22 +369,26 @@ window.tuneStudio=slow=>{
  const w=plain?1:cfg.width/100
  matrix.forEach((n,i)=>set(n.gain,(1+(i===0||i===3?w:-w))/2))
  highs(plain?0:window.missingHighs?.(current)||0);deep(plain?0:cfg.virtualBass);cross(!plain&&cfg.crossfeed)
- // Tone changes keep the perceived level. The limiter catches short peaks, up to
- // 5 dB; anything above that lowers the whole signal instead.
- const {level,peak}=responseLevel(ctx,window.toneBands())
- let makeup=-Math.max(level,peak-(limited?5:0))
- if(tuning?.reserve)makeup=-level-tuning.reserve
- if(plain)makeup+=level
- set(gain.gain,10**((cfg.amp+makeup)/20)/Math.max(1,cfg.width/100))
- setLevel(processed,current,slow);if(readyTrack)setLevel(spare,readyTrack)
+ set(gain.gain,10**(cfg.amp/20)/Math.max(1,cfg.width/100))
+ const response=toneResponse(ctx,window.toneBands())
+ setLevel(processed,current,response,slow);if(readyTrack)setLevel(spare,readyTrack,response)
 }
-function setLevel(player,t,slow){
- const p=levels.get(player);if(!p)return
- const v=10**((window.levelOf?.(t)||0)/20),now=fx.ctx.currentTime,last=p.unda
+// One gain per track: its own level, and what the tone changes for this very track.
+// The limiter catches short peaks, up to 3 dB; above that the whole track is lowered.
+function toneMakeup(response,t){
+ const tuning=window.tuningNow?.(),{level,peak}=responseLevel(response,t)
+ let makeup=tuning?.reserve?-level-tuning.reserve:-Math.max(level,peak-(fx.limited?3+headroomOf(t):0))
+ if(window.isComparing?.())makeup+=level
+ return makeup
+}
+function setLevel(player,t,response=toneResponse(fx.ctx,window.toneBands()),slow){
+ const p=levels.get(player);if(!p||!t)return
+ const v=10**(((window.levelOf?.(t)||0)+toneMakeup(response,t))/20),now=fx.ctx.currentTime,last=p.unda
  if(last&&last.t===t&&last.v===v)return
+ const same=last?.t===t&&!player.paused
  p.unda={t,v}
  p.cancelScheduledValues(now)
- if(slow&&!player.paused)p.setTargetAtTime(v,now,1.2);else p.setValueAtTime(v,now)
+ if(same)p.setTargetAtTime(v,now,slow?1.2:.02);else p.setValueAtTime(v,now)
 }
 // A gain that is measured while the track plays is approached slowly.
 window.applyLevels=slow=>{
@@ -474,7 +478,7 @@ function sound(){
   processing&&['Procesare audio',String(graph.ctx.sampleRate/1000).replace('.',',')+' kHz'],
   processing&&mode!=='Original'&&['Egalizator',mode+(eqAmount!==1&&mode!=='Manual'?' · '+Math.round(eqAmount*100)+'%':'')],
   effects.length&&['Efecte',effects.join(' · ')],
-  ['Ieșire audio',window.castPlayer?window.castPlayer.name:window.airRouting?'AirPlay':window.undaSinkId?'Ieșirea aleasă':'Ieșirea sistemului']
+  ['Ieșire audio',window.castPlayer?window.castPlayer.name:window.airRouting?'AirPlay':window.undaSinkId?'Ieșirea aleasă':window.outputName||'Ieșirea sistemului']
  ].filter(Boolean)){const step=el('li','',path);el('small',name,step);el('span',value,step)}
  if(!processing&&!window.castPlayer&&!window.airRouting)note('Redare directă, fără procesare în Unda.')
  if(window.castPlayer||window.airRouting||!local(current)){note('Procesarea se aplică pieselor locale, pe acest dispozitiv.');return}
@@ -617,6 +621,6 @@ function backup(){
 }
 window.metadataReady=t=>{if(t===current)window.tuneStudio?.()}
 Object.assign(views,{'Redare':playTools,'Bibliotecă':library,'Urmează':lineup,'Sunet':sound,'Aspect':appearance,'Backup':backup})
-window.studioKit={bands,reconfigure,cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
+window.studioKit={adopt,bands,reconfigure,cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
 paint()
 })()

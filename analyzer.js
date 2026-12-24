@@ -51,6 +51,15 @@ function add(channels){
  }
  s.seconds+=n/RATE
 }
+// Energy of the track in the 96 steps that quality.js uses for a tone curve, in dB.
+function spectrum(){
+ const at=x=>{const k=Math.max(1,Math.min(N/2-2,Math.floor(x))),r=Math.max(0,Math.min(1,x-k));return s.power[k]*(1-r)+s.power[k+1]*r}
+ return Array.from({length:96},(_,i)=>{
+  const f=25*720**(i/95),half=720**(.5/95),from=f/half/RATE*N,to=f*half/RATE*N
+  let p=0,n=0;for(let k=Math.ceil(from);k<to;k++){p+=s.power[k];n++}
+  return Math.round(100*Math.log10((n>2?p/n:at(f/RATE*N))*f/s.frames+1e-14))/10
+ })
+}
 function finish(){
  const blocks=[];for(let i=3;i<s.hops.length;i++)blocks.push((s.hops[i]+s.hops[i-1]+s.hops[i-2]+s.hops[i-3])/4)
  const level=p=>-.691+10*Math.log10(p),mean=a=>a.reduce((x,y)=>x+y,0)/a.length
@@ -63,7 +72,7 @@ function finish(){
   for(let k=Math.round(9000/RATE*N);k+width<=N/2*.925;k+=width){let p=0;for(let i=0;i<width;i++)p+=s.power[k+i];bands.push([k*RATE/N,10*Math.log10(p/width/s.frames+1e-14)])}
   for(let j=1;j<bands.length-2;j++){let rest=-Infinity;for(let i=j+1;i<bands.length;i++)rest=Math.max(rest,bands[i][1]);if(bands[j-1][1]-rest>14){cutoff=bands[j][0];break}}
  }
- return {lufs,peak:s.peak>0?20*Math.log10(s.peak):null,cutoff,seconds:s.seconds}
+ return {lufs,spectrum:lufs===null?null:spectrum(),peak:s.peak>0?20*Math.log10(s.peak):null,cutoff,seconds:s.seconds}
 }
 onmessage=({data})=>{
  if(data.cmd==='start')start()

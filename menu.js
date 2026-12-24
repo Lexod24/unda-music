@@ -17,7 +17,20 @@ function at(page,section){
  const fold=h.closest('details');if(fold)fold.open=true
  h.scrollIntoView({block:'center'});h.classList.add('pointed');setTimeout(()=>h.classList.remove('pointed'),1600)
 }
-const leave=run=>()=>{close();run()}
+// The next window opens first, so the page below is never uncovered under the finger.
+const leave=run=>()=>{run();close()}
+// One tap, one action: on phones a tap that closes a window may also reach what
+// was behind it, such as the bottom bar.
+let started=null,last=null
+document.addEventListener('pointerdown',e=>{started=e.target},true)
+document.addEventListener('click',e=>{
+ if(!e.isTrusted||!e.detail)return
+ const inside=x=>x?.closest?.('dialog'),now=performance.now(),windows=[...document.querySelectorAll('dialog[open]')].map(d=>d.id).join()
+ const passed=inside(started)&&!inside(e.target)
+ const repeated=last&&now-last.time<450&&last.windows!==windows&&last.target!==e.target&&inside(last.target)&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<25
+ if(passed||repeated){e.preventDefault();e.stopImmediatePropagation();return}
+ last={time:now,windows,target:e.target,x:e.clientX,y:e.clientY}
+},true)
 const playing=()=>current?trackInfo(current).name:''
 // [icon, name, description, other words for search, action, state]
 const groups={
@@ -30,10 +43,11 @@ const groups={
   ['cast','Dispozitive','Boxe, căști, AirPlay, Google Cast','bluetooth televizor iesire',leave(()=>$('devices').click())]
  ],
  'Sunet':[
-  ['eq','Egalizator','Profiluri, 5 sau 10 benzi, bas, căști','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
+  ['eq','Egalizator','Profiluri, benzi, bas, căști','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
   ['star','Calitatea piesei','Analiză și comparație cu originalul','lufs flac mp3 inalte bitrate',()=>at('Calitate')],
   ['head','Acordaj pentru căști','Găsește sunetul tău în 6 pași','casti boxa personalizat test',()=>at('Calitate','Acordaj'),()=>cfg.tuning],
   ['level','Volum uniform','Același nivel la toate piesele','uniformizare replaygain normalizare',()=>at('Sunet','Uniformizare'),()=>onOff(cfg.auto)],
+  ['cast','Sunet pe fiecare ieșire','Alt profil la căști, boxe sau mașină','dispozitiv bluetooth automat difuzor casti',leave(()=>{$('sound').click();$('perOutput').hidden?message('Browserul de pe acest dispozitiv nu arată ieșirea audio. Alege profilul manual.'):$('perOutput').scrollIntoView({block:'center'})})],
   ['wave','Sunet avansat','Volum, bas, stereo, balans, tranziții','preamplificare profil',()=>at('Sunet')],
   ['blend','Tranziții','Suprapunere între piese','crossfade gapless pornire lina',()=>at('Sunet','Tranziții'),()=>cfg.overlap?cfg.overlap+' s':'']
  ],

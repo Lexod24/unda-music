@@ -108,7 +108,7 @@
    await direct.setSinkId(id)
    if(graph)await graph.ctx.setSinkId(id)
    window.undaSinkId=id;lastLabel=label
-   deviceStatus();scan()
+   deviceStatus();scan();window.outputChanged?.()
    announce('Ieșire audio · '+label)
   }catch{
    if(direct.sinkId!==previousId)await direct.setSinkId(previousId).catch(()=>{})

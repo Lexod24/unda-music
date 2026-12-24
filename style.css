@@ -541,7 +541,10 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 @media(max-width:760px) and (orientation:landscape){#quick{display:none}}
 @media(max-width:550px){#studio>.line{top:-19px;margin:-19px -19px 0;padding:14px 10px 10px 19px}#studioTabs{margin-inline:-19px;padding-inline:19px}}
 /* Equalizer */
-#eqGraph{height:112px;margin:4px 0 8px;background:#ffffff05;border-radius:12px}
+#eqArea{position:relative;margin:4px 0 8px;touch-action:none;cursor:ns-resize}
+#eqDots i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px #edcd9c26;pointer-events:none}
+#eqDots.ten i{width:11px;height:11px;margin:-5.5px}
+#eqGraph{height:128px;max-height:none!important;margin:0;background:#ffffff05;border-radius:12px}
 #settings h3{margin:20px 0 2px;font-size:17px;font-weight:450;color:var(--gold)}
 #hearOriginal{user-select:none;-webkit-user-select:none;touch-action:manipulation;border-color:#e7c69650!important;color:var(--gold);font-size:15px}
 #hearOriginal.on{background:var(--gold)!important;color:#211b14}
@@ -558,7 +561,8 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 #bands10 label{display:grid;grid-template-columns:52px minmax(0,1fr) 54px;gap:8px;font-size:14px;min-height:40px}
 #bands10 input{min-width:0;height:26px}
 .switchRow{justify-content:space-between;gap:14px;font-size:15px;min-height:54px;color:var(--paper)}
-.switchRow small{margin:2px 0 0}
+.switchRow small{margin:2px 0 0;overflow-wrap:anywhere}
+#perOutput[hidden]{display:none}
 #settings .switchRow input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--gold)}
 #keepTone{display:flex;gap:8px;margin-top:14px}
 #keepTone input{margin:0;flex:1;min-width:0}

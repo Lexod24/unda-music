@@ -299,7 +299,8 @@ let processed=new Audio(),spare=new Audio()
 const direct=a, presets={
  'Original':null,'Echilibrat':[2,0,-1,1,2],'Bas cald':[8,4,-1,-2,-1],
  'Voce':[-6,-2,4,5,1],'Acustic':[-1,2,0,3,4],'Clasică':[2,0,-1,1,4],'Rock':[6,2,-3,3,5],'Electronic':[8,2,-4,2,6],
- 'Căști':[5,1,-2,1,3],'Telefon':[-8,5,2,4,2],'Mașină':[5,-4,0,3,4],'Manual':[0,0,0,0,0]}
+ 'Pop':[3,-2,2,4,2],'Hip-Hop':[9,4,-2,1,2],'Jazz':[3,3,-2,1,4],'Dans':[7,-2,0,4,3],
+ 'Căști':[5,1,-2,1,3],'Telefon':[-8,5,2,4,2],'Mașină':[5,-4,0,3,4],'Bas redus':[-9,-3,0,1,1],'Manual':[0,0,0,0,0]}
 let eqAmount=1
 // Active tone in dB: the profile, scaled by its intensity.
 const toneValues=()=>(presets[mode]||[0,0,0,0,0]).map(v=>Math.max(-12,Math.min(12,mode==='Manual'?v:Math.round(v*eqAmount*2)/2)))
@@ -388,6 +389,7 @@ function drawEqCurve(){
   const n=curveContext.createBiquadFilter();n.type=type;n.frequency.value=frequency;n.Q.value=Q;n.gain.value=gain
   n.getFrequencyResponse(freqs,mag,phase);for(let j=0;j<181;j++)if(mag[j]>0)sum[j]+=20*Math.log10(mag[j])
  }
+ window.curveAt=f=>sum[Math.round(Math.max(0,Math.min(180,Math.log(f/30)/Math.log(600)*180)))]
  const line=Array.from(sum,(v,i)=>(i?'L':'M')+i*2+' '+(36-Math.max(-15,Math.min(15,v))*2.25).toFixed(2)).join('')
  $('eqLine').setAttribute('d',line)
  $('eqShade').setAttribute('d',line+' L360 36 L0 36 Z')
