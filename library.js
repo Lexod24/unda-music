@@ -107,8 +107,6 @@ function editList(t,id){
  $('picker').showModal()
 }
 function decorateRow(r,t,pick,remove){
- const b=button(r,'',()=>editList(t));b.innerHTML=I.Plus;b.ariaLabel='Adaugă în playlist';r.insertBefore(b,remove)
- if(tab===4){remove.innerHTML=I.X;remove.ariaLabel='Scoate din playlist'}
  if(missing(t)){r.classList.add('missing');pick.querySelector('small').textContent='Reconectează'}
 }
 function reconnect(t){

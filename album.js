@@ -33,7 +33,7 @@ function pump(){
   const t=jobs.shift();running++
   readAlbum(t.file).then(info=>{
    if(!tracks.includes(t)){if(info.art)URL.revokeObjectURL(info.art);return}
-   albumInfo.set(t,info);paintTrack(t,tRows.get(t))
+   albumInfo.set(t,info);paintTrack(t,tRows.get(t));window.updateViews?.()
   }).catch(()=>albumInfo.set(t,{})).finally(()=>{running--;pump()})
  }
 }

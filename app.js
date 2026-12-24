@@ -66,13 +66,13 @@ function render(){
  for(let t of list){
  let r=document.createElement('div')
  r.className='row'+(t===current?' current':'')
- r.innerHTML='<button class=pick><img alt="" src="'+t.art+'.jpg"><div class=title><b></b><small></small></div></button><time>'+fmt(t.duration)+'</time><button aria-label="Favorite" class="'+(t.like?'liked':'')+'">'+I.Heart+'</button><button aria-label="Elimină din bibliotecă">'+I.Trash2+'</button>'
+ r.innerHTML='<button class=pick><img alt="" src="'+t.art+'.jpg"><div class=title><b></b><small></small></div></button><time>'+fmt(t.duration)+'</time><button aria-label="Favorite" class="'+(t.like?'liked':'')+'">'+I.Heart+'</button><button class="more" aria-label="Opțiuni piesă" aria-haspopup="dialog">•••</button>'
  paintTrack(t,r);loadAlbum(t,r)
  let [pick,heart,remove]=r.querySelectorAll('button')
  decorateRow(r,t,pick,remove)
  pick.onclick=()=>{if(window.castPlayer)return window.castPlayer.jump(t);if(missing(t))return reconnect(t);if(tab!==2){queue=list.slice();resetShuffle()}select(t)}
  heart.onclick=()=>favorite(t)
- remove.onclick=async()=>{
+ remove.onclick=()=>trackMenu(t,pick,async()=>{
  if(window.castPlayer)return $('devices').click()
  if(tab===4&&activeList())return changeList(activeList(),t)
  if(!confirm('Elimini „'+t.name+'” din bibliotecă și playlisturi?'))return
@@ -80,10 +80,11 @@ function render(){
  releaseArt(t);forget(t);tracks=tracks.filter(x=>x!==t);queue=queue.filter(x=>x!==t)
  if(!queue.length)queue=tracks.slice()
  if(current===t)select(queue[0],false);else render()
- }
+ })
  for(const b of r.querySelectorAll('button:not(.pick)'))b.title=b.ariaLabel
  $('rows').append(r)
  }
+ window.updateViews?.()
 }
 function select(t,start=true,offset=0){
  a.pause();if(blob)URL.revokeObjectURL(blob)
