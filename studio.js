@@ -2,9 +2,9 @@
 const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Urmează','Sunet','Aspect','Backup'],views={}
 const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
-const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5]}
-const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
-const validEq=v=>Array.isArray(v)&&v.length===10&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=6)
+const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5],virtualBass:[0,100]}
+const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],virtualBass:0,crossfeed:false,awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
+const validEq=v=>Array.isArray(v)&&v.length===10&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=12)
 const inRange=(k,v)=>Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1]
 // Accepts only known, valid settings. Used for stored data and for backups.
 function adopt(source){
@@ -15,7 +15,7 @@ function adopt(source){
  }
  if(Array.isArray(source.tunings))cfg.tunings=source.tunings.filter(t=>typeof t?.name==='string'&&[t.bass,t.treble].every(v=>Number.isFinite(v)&&Math.abs(v)<=9)).slice(0,30)
  if(cfg.tunings.some(t=>t.name===source.tuning))cfg.tuning=source.tuning
- if(Array.isArray(source.saved))cfg.saved=source.saved.filter(p=>typeof p?.name==='string'&&validEq(p.eq)&&['amp','bass','balance','width'].every(k=>inRange(k,p[k])))
+ if(Array.isArray(source.saved))cfg.saved=source.saved.filter(p=>typeof p?.name==='string'&&validEq(p.eq)&&['amp','bass','balance','width'].every(k=>inRange(k,p[k]))&&(p.tone===undefined||Array.isArray(p.tone)&&p.tone.length===5&&p.tone.every(n=>Number.isFinite(n)&&Math.abs(n)<=12)))
 }
 try{adopt(JSON.parse(localStorage.undaStudio||'{}'))}catch{}
 const persist=()=>{try{localStorage.undaStudio=JSON.stringify(cfg)}catch{notify('Spațiu insuficient.')}}
@@ -57,7 +57,7 @@ function show(name='Redare'){
 }
 window.showStudio=show
 // Less used sections start folded and remember their state while the app runs.
-const folded=new Map(['Egalizator suplimentar','Tranziții locale','Taste rapide','Istoric recent'].map(t=>[t,true]))
+const folded=new Map(['Tranziții locale','Taste rapide','Istoric recent'].map(t=>[t,true]))
 function foldSections(){
  for(const h of [...panel.querySelectorAll(':scope>h3')]){
   const name=h.textContent;if(!folded.has(name))continue
@@ -279,7 +279,7 @@ window.inputMixer=ctx=>{
 }
 window.extraAudio=(ctx,tail)=>{
  const mixed=ctx.createGain();tail.connect(mixed)
- const highs=highBand(ctx,tail,mixed);tail=mixed
+ const highs=highBand(ctx,tail,mixed),deep=virtualBass(ctx,tail,mixed);tail=mixed
  const filters=bands.map(hz=>{
   const n=ctx.createBiquadFilter();n.frequency.value=Math.min(hz,ctx.sampleRate*.45);n.type='peaking';n.Q.value=1.35
   tail=tail.connect(n);return n
@@ -294,14 +294,15 @@ window.extraAudio=(ctx,tail)=>{
  for(let i=0;i<2;i++)for(let j=0;j<2;j++){
   const n=ctx.createGain();split.connect(n,i);n.connect(join,0,j);matrix.push(n)
  }
- join.connect(pan).connect(guard).connect(out)
+ const cross=crossfeed(ctx,pan,guard)
+ join.connect(pan);guard.connect(out)
  // Transparent below -1 dBTP. Without worklet support, reserved headroom protects alone.
  ctx.audioWorklet?.addModule('limiter.js').then(()=>{
   const node=new AudioWorkletNode(ctx,'unda-limiter',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'})
   node.port.onmessage=e=>window.limiterReport?.(e.data)
-  guard.disconnect(out);guard.connect(node).connect(out)
+  guard.disconnect(out);guard.connect(node).connect(out);chain.limited=true;if(fx===chain)window.tuneStudio()
  }).catch(()=>{})
- fx={filters,shelf,treble,gain,pan,matrix,ctx,highs}
+ const chain=fx={filters,shelf,treble,gain,pan,matrix,ctx,highs,deep,cross,limited:false}
  return out
 }
 // Rebuilds a little of the band removed by strong lossy coding: harmonics of the
@@ -322,26 +323,59 @@ function highBand(ctx,input,sum){
   on=cutoff
  }
 }
-window.extraEnabled=()=>!!((cfg.auto&&current?.file)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.missingHighs?.(current)||window.tuningNow?.())
+// Small speakers cannot move enough air below 100 Hz. The ear still hears the low
+// note when its harmonics are present, so they are added in the audible range.
+function virtualBass(ctx,input,sum){
+ const add=(type,f,q)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=20*Math.log10(q);return n}
+ const low=[add('highpass',32,.707),add('lowpass',105,.5412),add('lowpass',105,1.3066)],pass=[add('highpass',95,.5412),add('highpass',95,1.3066),add('lowpass',420,.707)]
+ const shape=ctx.createWaveShaper();shape.curve=Float32Array.from({length:2049},(_,i)=>{const x=i/1024-1;return Math.abs(x)+.35*x*Math.abs(x)});shape.oversample='2x'
+ const level=ctx.createGain();level.gain.value=0
+ ;[...low,shape,...pass,level].reduce((x,y)=>(x.connect(y),y));level.connect(sum)
+ let on=false
+ return amount=>{
+  if(!!amount!==on){on?input.disconnect(low[0]):input.connect(low[0]);on=!!amount}
+  level.gain.setTargetAtTime(amount/100*2.6,ctx.currentTime,.03)
+ }
+}
+// Headphones isolate the channels completely. A little low-passed, slightly late
+// sound from the other side is closer to listening to speakers. The same part is
+// taken from the direct side, so the tone and the centre stay in place.
+function crossfeed(ctx,input,output){
+ const split=ctx.createChannelSplitter(2),join=ctx.createChannelMerger(2),parts=[]
+ input.connect(split)
+ for(let i=0;i<2;i++){
+  const low=ctx.createBiquadFilter(),late=ctx.createDelay(.01),there=ctx.createGain(),here=ctx.createGain()
+  low.type='lowpass';low.frequency.value=700;low.Q.value=-6;late.delayTime.value=.00028;there.gain.value=here.gain.value=0
+  split.connect(join,i,i);split.connect(low,i);low.connect(late).connect(there).connect(join,0,1-i);low.connect(here).connect(join,0,i)
+  parts.push(there,here)
+ }
+ join.connect(output)
+ return on=>parts.forEach((n,i)=>n.gain.setTargetAtTime(on?(i%2?-.3:.3):0,ctx.currentTime,.03))
+}
+window.toneBands=()=>{
+ const tuning=window.tuningNow?.()
+ return [...toneValues().map((gain,i)=>({type:i===0?'lowshelf':i===4?'highshelf':'peaking',frequency:hz[i],Q:.85,gain})),
+  ...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]})),
+  {type:'lowshelf',frequency:95,gain:cfg.bass+(tuning?.bass||0)},{type:'highshelf',frequency:2800,gain:tuning?.treble||0}]
+}
+window.extraEnabled=()=>!!(cfg.virtualBass||cfg.crossfeed||(cfg.auto&&current?.file)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.missingHighs?.(current)||window.tuningNow?.())
 window.tuneStudio=slow=>{
  if(!fx)return
- const {filters,shelf,treble,gain,pan,matrix,highs,ctx}=fx,plain=window.isComparing?.()
+ const {filters,shelf,treble,gain,pan,matrix,highs,deep,cross,ctx,limited}=fx,plain=window.isComparing?.()
  const set=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.02)
  const tuning=window.tuningNow?.(),bass=cfg.bass+(tuning?.bass||0),high=tuning?.treble||0
  filters.forEach((f,i)=>set(f.gain,plain?0:cfg.eq[i]))
  set(shelf.gain,plain?0:bass);set(treble.gain,plain?0:high);set(pan.pan,plain?0:cfg.balance/100)
  const w=plain?1:cfg.width/100
  matrix.forEach((n,i)=>set(n.gain,(1+(i===0||i===3?w:-w))/2))
- highs(plain?0:window.missingHighs?.(current)||0)
- const reserve=tuning?.reserve??Math.max(0,...cfg.eq)+Math.max(0,bass)+Math.max(0,high)
- // Equal loudness: for the tuning test, and for the comparison without effects.
- let match=0
- if(window.responseLevel){
-  const own=[{type:'lowshelf',frequency:95,gain:bass},{type:'highshelf',frequency:2800,gain:high}]
-  if(tuning?.reserve)match=-responseLevel(ctx,own)
-  else if(plain)match=responseLevel(ctx,[...own,...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]})),...hz.map((frequency,i)=>({type:i===0?'lowshelf':i===4?'highshelf':'peaking',frequency,Q:.85,gain:presets[mode]?.[i]||0}))])
- }
- set(gain.gain,10**((cfg.amp+match-reserve)/20)/Math.max(1,cfg.width/100))
+ highs(plain?0:window.missingHighs?.(current)||0);deep(plain?0:cfg.virtualBass);cross(!plain&&cfg.crossfeed)
+ // Tone changes keep the perceived level. The limiter catches short peaks, up to
+ // 5 dB; anything above that lowers the whole signal instead.
+ const {level,peak}=responseLevel(ctx,window.toneBands())
+ let makeup=-Math.max(level,peak-(limited?5:0))
+ if(tuning?.reserve)makeup=-level-tuning.reserve
+ if(plain)makeup+=level
+ set(gain.gain,10**((cfg.amp+makeup)/20)/Math.max(1,cfg.width/100))
  setLevel(processed,current,slow);if(readyTrack)setLevel(spare,readyTrack)
 }
 function setLevel(player,t,slow){
@@ -356,7 +390,7 @@ function setLevel(player,t,slow){
 window.applyLevels=slow=>{
  if(fx&&a===processed)window.tuneStudio(slow)
 }
-window.refreshSound=full=>{if(current&&!window.castPlayer&&!window.airRouting){if(full)applyMode(suspendedMode||mode);else if(a===processed&&graph){tune(graph,presets[mode]||[0,0,0,0,0],true);window.tuneStudio()}else applyMode(mode)}}
+window.refreshSound=full=>{if(current&&!window.castPlayer&&!window.airRouting){if(full)applyMode(suspendedMode||mode);else if(a===processed&&graph){tune(graph,toneValues(),true);window.tuneStudio()}else applyMode(mode)}}
 function restoreGain(player,value=1){
  const g=inputs.get(player)
  if(g){g.cancelScheduledValues(0);g.value=value}
@@ -433,12 +467,12 @@ function reconfigure(){
 function sound(){
  title('Traseu audio')
  const processing=a===processed&&graph&&!window.castPlayer&&!window.airRouting
- const effects=processing?[cfg.auto&&current?.file&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte refăcute',cfg.tuning&&'Acordaj '+cfg.tuning,cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
+ const effects=processing?[cfg.auto&&current?.file&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte refăcute',cfg.tuning&&'Acordaj '+cfg.tuning,cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.virtualBass&&'Bas virtual',cfg.crossfeed&&'Spațiu natural',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
  const path=el('ol','',panel,'path')
  for(const [name,value] of [
   ['Fișier original',$('quality').textContent],
   processing&&['Procesare audio',String(graph.ctx.sampleRate/1000).replace('.',',')+' kHz'],
-  processing&&mode!=='Original'&&['Egalizator',mode],
+  processing&&mode!=='Original'&&['Egalizator',mode+(eqAmount!==1&&mode!=='Manual'?' · '+Math.round(eqAmount*100)+'%':'')],
   effects.length&&['Efecte',effects.join(' · ')],
   ['Ieșire audio',window.castPlayer?window.castPlayer.name:window.airRouting?'AirPlay':window.undaSinkId?'Ieșirea aleasă':'Ieșirea sistemului']
  ].filter(Boolean)){const step=el('li','',path);el('small',name,step);el('span',value,step)}
@@ -449,27 +483,13 @@ function sound(){
  const knob=(label,key,min,max,unit)=>range(label,min,max,cfg[key],v=>{cfg[key]=v;reconfigure()},unit)
  knob('Preamplificare','amp',-12,3,' dB');knob('Bas','bass',0,6,' dB')
  knob('Balans','balance',-100,100,'%');knob('Stereo','width',0,150,'%')
- title('Egalizator suplimentar')
- note('10 benzi aplicate peste profilul de bază. Nivelul scade cu cât ridici benzile, pentru a evita distorsiunile.')
- bands.forEach((f,i)=>range((f<1000?f:f/1000+'k')+' Hz',-6,6,cfg.eq[i],v=>{cfg.eq[i]=v;reconfigure()},' dB'))
- const name=field('Nume profil')
- act('Salvează profil',()=>{
-  if(!name.value.trim())return
-  const {amp,bass,balance,width,eq}=cfg
-  cfg.saved=cfg.saved.filter(p=>p.name!==name.value.trim())
-  cfg.saved.push({name:name.value.trim(),amp,bass,balance,width,eq:eq.slice()});persist();show('Sunet')
- })
- cfg.saved.forEach(p=>{
-  const row=el('div','',panel,'qrow')
-  act(p.name,()=>{for(const k of ['amp','bass','balance','width'])cfg[k]=p[k];cfg.eq=p.eq.slice();reconfigure();show('Sunet')},row)
-  act('×',()=>{cfg.saved=cfg.saved.filter(x=>x!==p);persist();show('Sunet')},row)
- })
+ act('Deschide egalizatorul',()=>{close();$('sound').click()})
  title('Tranziții locale')
  check('Preîncarcă piesa următoare','continuous',reconfigure)
  knob('Crossfade','overlap',0,12,' s');knob('Pornire lină','fade',0,5,' s')
  note('Tranzițiile depind de format și de permisiunile browserului. Pe telefon, redarea în fundal poate limita suprapunerea.')
  act('Oprește toate efectele',()=>{
-  Object.assign(cfg,{amp:0,bass:0,balance:0,width:100,eq:Array(10).fill(0),auto:false,overlap:0,fade:0,continuous:false,restore:false,tuning:''})
+  Object.assign(cfg,{amp:0,bass:0,balance:0,width:100,eq:Array(10).fill(0),auto:false,overlap:0,fade:0,continuous:false,restore:false,tuning:'',virtualBass:0,crossfeed:false})
   persist();unstage();applyMode('Original');show('Sunet')
  })
 }
@@ -531,7 +551,7 @@ function backup(){
    return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),stats:stat(t)}
   })
   const lists=playlists().map(id=>({id,...getData(id)}))
-  const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{}},playback:getData('playback'),settings:{studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual}}})])
+  const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{}},playback:getData('playback'),settings:{studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
   download('Biblioteca.unda',new Blob([header,...parts,String(header.size).padStart(12,'0')]))
  })
  title('Restaurare')
@@ -576,7 +596,8 @@ function backup(){
    if(settings?.studio&&!localStorage.undaStudio){const {awake}=cfg;adopt(settings.studio);cfg.awake=awake;persist();window.refreshAwake?.();paint();window.privateMode=cfg.private}
    const eq=settings?.sound
    if(eq&&!localStorage.undaSound&&Object.hasOwn(presets,eq.mode)){
-    if(eq.manual?.length===5&&eq.manual.every(v=>Number.isFinite(v)&&Math.abs(v)<=6))presets.Manual=eq.manual
+    if(eq.manual?.length===5&&eq.manual.every(v=>Number.isFinite(v)&&Math.abs(v)<=12))presets.Manual=eq.manual
+    if(Number.isFinite(eq.amount)&&eq.amount>=0&&eq.amount<=1.5)eqAmount=eq.amount
     applyMode(eq.mode)
    }
    for(const p of lists)if(!getData(p.id))put(p.id,{keys:p.keys,name:p.name,...(typeof p.cover==='string'&&p.cover.startsWith('data:image/jpeg;base64,')?{cover:p.cover}:{})})
@@ -596,6 +617,6 @@ function backup(){
 }
 window.metadataReady=t=>{if(t===current)window.tuneStudio?.()}
 Object.assign(views,{'Redare':playTools,'Bibliotecă':library,'Urmează':lineup,'Sunet':sound,'Aspect':appearance,'Backup':backup})
-window.studioKit={cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
+window.studioKit={bands,reconfigure,cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
 paint()
 })()

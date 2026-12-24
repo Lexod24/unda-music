@@ -83,8 +83,8 @@ window.responseLevel=(ctx,bands)=>{
   const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=frequency;n.Q.value=Q;n.gain.value=gain
   n.getFrequencyResponse(grid,mag,phase);for(let i=0;i<total.length;i++)total[i]*=mag[i]**2
  }
- let sum=0;for(let i=0;i<total.length;i++)sum+=total[i]*weights[i]
- return 10*Math.log10(sum)
+ let sum=0,peak=0;for(let i=0;i<total.length;i++){sum+=total[i]*weights[i];peak=Math.max(peak,total[i])}
+ return {level:10*Math.log10(sum),peak:Math.max(0,10*Math.log10(peak))}
 }
 
 // --- Follow playback: measure the current track, then prepare the next one.
@@ -124,6 +124,7 @@ function verdict(t){
 const khz=f=>(f/1000).toFixed(1).replace('.',',')+' kHz'
 let comparing=false
 window.isComparing=()=>comparing
+window.setCompare=setCompare
 function setCompare(on){comparing=on;window.refreshSound?.()}
 $('studio').addEventListener('close',()=>{test=null;if(comparing)setCompare(false);window.refreshSound?.()})
 views['Calitate']=()=>{
@@ -155,7 +156,7 @@ pages.splice(pages.indexOf('Sunet')+1,0,'Calitate')
 
 // --- Blind A/B tuning: bass first, then treble. Each answer halves the step.
 let test=null
-window.tuningNow=()=>test?{bass:test.bass,treble:test.treble,reserve:9}:cfg.tunings.find(x=>x.name===cfg.tuning)||null
+window.tuningNow=()=>test?{bass:test.bass,treble:test.treble,reserve:3}:cfg.tunings.find(x=>x.name===cfg.tuning)||null
 function startTest(){
  if(!local(current)||window.castPlayer||window.airRouting)return notify('Pornește întâi o piesă importată, pe acest dispozitiv.')
  test={step:0,mid:{bass:1.5,treble:0},span:2.4,bass:1.5,treble:0}

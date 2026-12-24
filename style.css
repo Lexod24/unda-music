@@ -540,3 +540,26 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 @media(max-width:760px) and (orientation:portrait) and (max-height:700px){#quick{display:none}body[data-page=player] main #artwork{width:min(100%,clamp(146px,calc(100dvh - 440px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),415px))}}
 @media(max-width:760px) and (orientation:landscape){#quick{display:none}}
 @media(max-width:550px){#studio>.line{top:-19px;margin:-19px -19px 0;padding:14px 10px 10px 19px}#studioTabs{margin-inline:-19px;padding-inline:19px}}
+/* Equalizer */
+#eqGraph{height:112px;margin:4px 0 8px;background:#ffffff05;border-radius:12px}
+#settings h3{margin:20px 0 2px;font-size:17px;font-weight:450;color:var(--gold)}
+#hearOriginal{user-select:none;-webkit-user-select:none;touch-action:manipulation;border-color:#e7c69650!important;color:var(--gold);font-size:15px}
+#hearOriginal.on{background:var(--gold)!important;color:#211b14}
+#modes button{min-height:44px}
+#mine{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+#mine span{display:flex;border:1px solid var(--hair);border-radius:22px;background:#ffffff08;overflow:hidden;max-width:100%}
+#mine button{min-height:42px;border-radius:0;font-size:13px;overflow-wrap:anywhere}
+#mine button:first-child{padding-left:16px;color:var(--gold)}
+#mine button:last-child{min-width:40px}
+#amountRow,#deepRow{display:grid;grid-template-columns:110px minmax(0,1fr) 50px;gap:8px;font-size:14px;min-height:46px}
+#eqViews{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#ffffff08;border-radius:14px;margin:8px 0}
+#eqViews button{min-height:40px;border-radius:11px}
+#eqViews [aria-pressed=true]{background:#ffffff17;color:var(--gold)}
+#bands10 label{display:grid;grid-template-columns:52px minmax(0,1fr) 54px;gap:8px;font-size:14px;min-height:40px}
+#bands10 input{min-width:0;height:26px}
+.switchRow{justify-content:space-between;gap:14px;font-size:15px;min-height:54px;color:var(--paper)}
+.switchRow small{margin:2px 0 0}
+#settings .switchRow input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--gold)}
+#keepTone{display:flex;gap:8px;margin-top:14px}
+#keepTone input{margin:0;flex:1;min-width:0}
+#keepTone button{width:auto;margin:0;white-space:nowrap}

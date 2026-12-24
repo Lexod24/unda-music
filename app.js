@@ -297,16 +297,20 @@ $('install').onclick=async()=>{
 installationUI()
 let processed=new Audio(),spare=new Audio()
 const direct=a, presets={
- 'Original':null,'Echilibrat':[1,0,0,1,1],'Bas cald':[4,2,0,-1,0],
- 'Voce':[-2,-1,1,3,1],'Acustic':[0,-1,1,2,2],'Clasică':[1,0,0,0,1],'Rock':[3,1,-1,2,1],'Electronic':[3,1,-1,1,3],
- 'Căști':[2,0,-1,0,1],'Telefon':[-4,1,1,2,0],'Mașină':[-1,-2,0,2,1],'Manual':[0,0,0,0,0]}
+ 'Original':null,'Echilibrat':[2,0,-1,1,2],'Bas cald':[8,4,-1,-2,-1],
+ 'Voce':[-6,-2,4,5,1],'Acustic':[-1,2,0,3,4],'Clasică':[2,0,-1,1,4],'Rock':[6,2,-3,3,5],'Electronic':[8,2,-4,2,6],
+ 'Căști':[5,1,-2,1,3],'Telefon':[-8,5,2,4,2],'Mașină':[5,-4,0,3,4],'Manual':[0,0,0,0,0]}
+let eqAmount=1
+// Active tone in dB: the profile, scaled by its intensity.
+const toneValues=()=>(presets[mode]||[0,0,0,0,0]).map(v=>Math.max(-12,Math.min(12,mode==='Manual'?v:Math.round(v*eqAmount*2)/2)))
 let mode='Original',graph,visual=false,forceDirect=false,suspendedMode=''
 try{
  const saved=JSON.parse(localStorage.undaSound||'{}')
  if(Object.hasOwn(presets,saved.mode))mode=saved.mode
- if(saved.manual?.length===5&&saved.manual.every(v=>Number.isFinite(v)&&Math.abs(v)<=6))presets.Manual=saved.manual
+ if(saved.manual?.length===5&&saved.manual.every(v=>Number.isFinite(v)&&Math.abs(v)<=12))presets.Manual=saved.manual
+ if(Number.isFinite(saved.amount)&&saved.amount>=0&&saved.amount<=1.5)eqAmount=saved.amount
 }catch{}
-const eqBands=[[60,'Bas'],[250,'Medii joase'],[1000,'Medii'],[4000,'Medii înalte'],[12000,'Înalte']]
+const eqBands=[[110,'Bas'],[300,'Medii joase'],[1000,'Medii'],[3500,'Medii înalte'],[8000,'Înalte']]
 const hz=eqBands.map(([frequency])=>frequency)
 for(let name of Object.keys(presets)){
  let b=document.createElement('button');b.textContent=name;b.onclick=()=>applyMode(name)
@@ -314,11 +318,11 @@ for(let name of Object.keys(presets)){
 }
 eqBands.forEach(([,name],i)=>{
  let label=document.createElement('label')
- label.innerHTML='<span>'+name+'</span><input type=range min=-6 max=6 step=1><output></output>'
+ label.innerHTML='<span>'+name+'</span><input type=range min=-12 max=12 step=1><output></output>'
  let slider=label.querySelector('input')
  slider.setAttribute('aria-label',name)
  slider.oninput=()=>{
- presets.Manual=[...(presets[mode]||[0,0,0,0,0])]
+ presets.Manual=toneValues()
  presets.Manual[i]=Number(slider.value);applyMode('Manual')
  }
  $('bands').append(label)
@@ -339,9 +343,8 @@ function graphFor(ctx,source){
 function tune(g,values,smooth){
  const now=g.ctx.currentTime
  const adjust=(param,v)=>smooth?param.setTargetAtTime(v,now,.018):param.setValueAtTime(v,now)
- // Reserve headroom for overlapping boosts, including between band centres.
- const margin=values.reduce((sum,v)=>sum+Math.max(0,v),0)+1
- adjust(g.trim.gain,10**(-margin/20))
+ // Level and headroom for the whole chain are set once, in tuneStudio.
+ adjust(g.trim.gain,1)
  g.filters.forEach((node,i)=>adjust(node.gain,window.isComparing?.()?0:values[i]))
 }
 function route(){
@@ -362,7 +365,7 @@ function route(){
   output.connect(graph.ctx.destination)
   graph.output=output
  }
- if(output===graph.tail)tune(graph,presets[mode]||[0,0,0,0,0],a===processed&&graph.lastMode!=='Original')
+ if(output===graph.tail)tune(graph,toneValues(),a===processed&&graph.lastMode!=='Original')
  window.tuneStudio?.()
  graph.lastMode=mode
  target=processed
@@ -376,31 +379,28 @@ function route(){
  showMode()
  window.syncSpectrum?.(local&&!window.airRouting)
 }
+let curveContext
 function drawEqCurve(){
- const g=$('eqGraph'),filters=graph?.filters||[]
- const freqs=Float32Array.from({length:181},(_,i)=>30*600**(i/180))
- const response=new Float32Array(freqs.length),phase=new Float32Array(freqs.length)
- const sum=new Float32Array(freqs.length)
- if(mode!=='Original'&&graph)for(let i=0;i<filters.length;i++){
-  const n=graph.ctx.createBiquadFilter()
-  n.type=filters[i].type;n.frequency.value=filters[i].frequency.value;n.Q.value=.85
-  n.gain.value=presets[mode][i]
-  n.getFrequencyResponse(freqs,response,phase)
-  for(let j=0;j<sum.length;j++)if(response[j]>0)sum[j]+=20*Math.log10(response[j])
+ // Everything that shapes the tone, exactly as it is applied.
+ curveContext??=new OfflineAudioContext(1,1,48000)
+ const freqs=Float32Array.from({length:181},(_,i)=>30*600**(i/180)),mag=new Float32Array(181),phase=new Float32Array(181),sum=new Float32Array(181)
+ for(const {type,frequency,Q=1,gain} of window.toneBands?.()||[])if(gain){
+  const n=curveContext.createBiquadFilter();n.type=type;n.frequency.value=frequency;n.Q.value=Q;n.gain.value=gain
+  n.getFrequencyResponse(freqs,mag,phase);for(let j=0;j<181;j++)if(mag[j]>0)sum[j]+=20*Math.log10(mag[j])
  }
- const line=Array.from(sum,(v,i)=>(i?'L':'M')+i*2+' '+(36-Math.max(-8,Math.min(8,v))*4).toFixed(2)).join('')
+ const line=Array.from(sum,(v,i)=>(i?'L':'M')+i*2+' '+(36-Math.max(-15,Math.min(15,v))*2.25).toFixed(2)).join('')
  $('eqLine').setAttribute('d',line)
- $('eqShade').setAttribute('d',line+' L360 76 L0 76 Z')
- g.toggleAttribute('hidden',mode!=='Original'&&!graph)
+ $('eqShade').setAttribute('d',line+' L360 36 L0 36 Z')
 }
 function showMode(){
- drawEqCurve()
+ drawEqCurve();const tone=toneValues()
+ window.drawTone?.()
  const external=current&&!current.file&&!current.id.startsWith('demo')
  $('profile').textContent=external?'Original':mode
- $('advice').textContent=external?'Link extern • Redare directă. Reglajele se aplică pieselor importate.':mode==='Original'?'Recomandat pentru fidelitate și redare în fundal. Semnalul ocolește egalizatorul.':'Volumul se reduce automat pentru a limita distorsiunile. Dacă redarea se oprește în fundal, alege Original.'
+ $('advice').textContent=external?'Link extern • Redare directă. Reglajele se aplică pieselor importate.':mode==='Original'?'Sunetul original. Alege un profil: volumul rămâne egal, ca să auzi numai diferența de ton.':'Volumul este egalat automat. Ține apăsat butonul de comparație ca să auzi diferența.'
  ;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)))
  ;[...$('bands').children].forEach((label,i)=>{
- let v=presets[mode]?.[i]||0
+ const v=tone[i]
  label.querySelector('input').setAttribute('aria-valuetext',v+' dB');label.querySelector('input').value=v;fillSlider(label.querySelector('input'));label.querySelector('output').value=(v>0?'+':'')+v+' dB'
  })
 }
@@ -426,10 +426,10 @@ function applyMode(name,temporary=false){
  mode=name;route()
  if(old!==a&&src){a.src=src;a.currentTime=t;if(playing)resume()}
  if(graph&&a===processed)graph.ctx.resume().catch(fallbackAudio)
- if(!temporary)try{localStorage.undaSound=JSON.stringify({mode,manual:presets.Manual})}catch{}
+ if(!temporary)try{localStorage.undaSound=JSON.stringify({mode,manual:presets.Manual,amount:eqAmount})}catch{}
 }
 $('sound').onclick=()=>$('settings').showModal()
-$('reset').onclick=()=>{presets.Manual=[0,0,0,0,0];applyMode('Original')}
+$('reset').onclick=()=>{presets.Manual=[0,0,0,0,0];eqAmount=1;window.resetTone?.();applyMode('Original')}
 let sourceRateLabel='',descriptionId=0
 function describe(t){
  const id=++descriptionId

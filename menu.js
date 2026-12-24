@@ -30,11 +30,11 @@ const groups={
   ['cast','Dispozitive','Boxe, căști, AirPlay, Google Cast','bluetooth televizor iesire',leave(()=>$('devices').click())]
  ],
  'Sunet':[
-  ['eq','Egalizator','Profiluri și cinci benzi','bas inalte rock voce',leave(()=>$('sound').click()),()=>$('profile').textContent],
+  ['eq','Egalizator','Profiluri, 5 sau 10 benzi, bas, căști','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
   ['star','Calitatea piesei','Analiză și comparație cu originalul','lufs flac mp3 inalte bitrate',()=>at('Calitate')],
   ['head','Acordaj pentru căști','Găsește sunetul tău în 6 pași','casti boxa personalizat test',()=>at('Calitate','Acordaj'),()=>cfg.tuning],
   ['level','Volum uniform','Același nivel la toate piesele','uniformizare replaygain normalizare',()=>at('Sunet','Uniformizare'),()=>onOff(cfg.auto)],
-  ['wave','Sunet avansat','Bas, stereo, balans, 10 benzi','preamplificare profil',()=>at('Sunet')],
+  ['wave','Sunet avansat','Volum, bas, stereo, balans, tranziții','preamplificare profil',()=>at('Sunet')],
   ['blend','Tranziții','Suprapunere între piese','crossfade gapless pornire lina',()=>at('Sunet','Tranziții'),()=>cfg.overlap?cfg.overlap+' s':'']
  ],
  'Bibliotecă':[
