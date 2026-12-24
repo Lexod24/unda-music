@@ -95,7 +95,7 @@ function select(t,start=true,offset=0){
  $('duration').textContent=fmt(t.duration);$('seek').value=0;render()
  if(offset>0)a.currentTime=offset; if(start)resume()
 }
-function resume(){if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
+function resume(){if(window.audioInterrupted?.())return;if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
 function move(n){if(window.castPlayer)return window.castPlayer.step(n);for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(current)+i*n+queue.length)%queue.length];if(!missing(t))return select(t)}}
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
 $('play').onclick=()=>window.castPlayer?window.castPlayer.toggle():a.paused?resume():a.pause()
@@ -300,6 +300,7 @@ function route(){
  if(!graph){
  let ctx=new AudioContext(window.undaSinkId?{sinkId:window.undaSinkId}:{})
  graph=graphFor(ctx,ctx.createMediaElementSource(processed))
+ window.watchAudioContext?.(ctx)
  }
  // Keep a single audible output. Original bypasses all EQ and trim.
  const output=mode==='Original'?graph.source:graph.tail
@@ -351,6 +352,7 @@ function showMode(){
  })
 }
 function fallbackAudio(){
+ if(window.audioInterrupted?.())return
  forceDirect=true;visual=false;applyMode('Original')
  message('Procesarea audio s-a oprit. Redare directă.')
 }
@@ -369,7 +371,7 @@ function describe(t){
  const id=++descriptionId
  const set=(s,hz)=>{
   if(id!==descriptionId||t!==current)return
-  sourceRateLabel=Number.isFinite(hz)&&hz>0?String(hz/1000).replace('.',',')+' kHz · Sursă':''
+  sourceRateLabel=Number.isFinite(hz)&&hz>0?String(hz/1000).replace('.',',')+' kHz':''
   $('spec').textContent=$('quality').textContent=s
  }
  if(!t)return set('Fără sursă')

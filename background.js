@@ -6,16 +6,48 @@
  for(const player of [direct,processed]){
   player.setAttribute('playsinline','')
   player.addEventListener('play',playbackSession)
+  player.addEventListener('play',()=>{if(player===a&&interrupted())interruption()})
+ }
+ const session=navigator.audioSession
+ let pending=null,recovery
+ const interrupted=()=>session?.state==='interrupted'||(a===processed&&graph?.ctx.state==='interrupted')
+ window.audioInterrupted=interrupted
+ function interruption(){
+  if(window.castPlayer){pending=null;return}
+  if(interrupted()){
+   clearTimeout(recovery)
+   if(!a.paused&&!a.ended){
+    pending={track:current,player:a,src:a.src,time:a.currentTime}
+    a.pause()
+    remember(false,pending.time)
+   }
+   return
+  }
+  if(!pending||session?.state==='inactive')return
+  const was=pending
+  pending=null
+  if(current!==was.track||a!==was.player||a.src!==was.src||!a.paused||a.ended||Math.abs(a.currentTime-was.time)>.5)return
+  resume()
+ }
+ session?.addEventListener?.('statechange',interruption)
+ function contextChanged(){
+  interruption()
+  if(graph?.ctx.state==='suspended'&&!interrupted()){
+   clearTimeout(recovery)
+   recovery=setTimeout(recoverEffects,600)
+  }
  }
  function recoverEffects(){
+  if(interrupted()||pending)return
   if(!document.hidden||a!==processed||a.paused||a.ended||graph?.ctx.state!=='suspended')return
   // Only react to a suspended processing graph. Never restart a paused player.
   forceDirect=true;visual=false;applyMode('Original')
   message('Procesare audio suspendată de sistem. Redarea continuă în modul Original.')
  }
+ window.watchAudioContext=ctx=>ctx.addEventListener('statechange',contextChanged)
+ if(graph)window.watchAudioContext(graph.ctx)
  processed.addEventListener('playing',()=>{
   if(!graph)return
-  graph.ctx.addEventListener('statechange',recoverEffects)
   recoverEffects()
  })
  document.addEventListener('visibilitychange',recoverEffects)
