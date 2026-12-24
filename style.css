@@ -32,7 +32,7 @@ header,.line{justify-content:space-between}
 header{height:var(--head);border-bottom:1px solid var(--hair)}
 header .line,.brand{gap:20px}
 strong{font-size:30px;letter-spacing:-1.45px;font-weight:410;gap:8px}
-strong svg{color:var(--gold);width:45px}
+strong svg{color:var(--gold);width:37px;height:auto}
 button,input,textarea{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer;justify-content:center;gap:9px;font-weight:410;font-size:14px;padding:10px;border-radius:28px;transition:background .18s,color .18s,box-shadow .18s,transform .15s}
 button:hover{background:#ffffff0b;color:white}
@@ -172,7 +172,7 @@ output{text-align:right;color:var(--paper)}
 }
 @media(max-width:550px){
  strong{font-size:25px;gap:5px}
- strong svg{width:33px}
+ strong svg{width:28px}
  .brand,header .line{gap:7px}
  #add{gap:4px;padding:10px 12px}
  #versionButton{font-size:11px}

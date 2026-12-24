@@ -10,7 +10,10 @@ function storeRecord(id,record){
  state[id]=record
  try{localStorage.setItem(prefix+id,JSON.stringify(record))}catch{message('Stocare plină. Progresul poate fi pierdut.')}
 }
+// Only these leave the device, the same as in Firebase/firestore.rules.
+const synced=id=>/^(playback|[tp]_[a-zA-Z0-9-]{1,64})$/.test(id)
 function send(id){
+ if(!synced(id))return
  const r=state[id]
  if(!connected||!r?.dirty)return
  cloud.send(id,{changed:r.changed,payload:JSON.stringify(r.value)}).then(()=>{
@@ -18,7 +21,7 @@ function send(id){
  }).catch(()=>statusText('Modificări nesincronizate. Verifică accesul și conexiunea.'))
 }
 function put(id,value,immediate=true){
- storeRecord(id,{value,changed:Math.max(Date.now(),(state[id]?.changed||0)+1),dirty:!!userId})
+ storeRecord(id,{value,changed:Math.max(Date.now(),(state[id]?.changed||0)+1),dirty:!!userId&&synced(id)})
  if(immediate)send(id)
 }
 function publishTrack(t){
@@ -212,14 +215,26 @@ async function copyGuest(){
  $('profileBox').close();message('Biblioteca locală a fost copiată.')
  }catch{statusText('Import incomplet. Verifică spațiul local.')}
 }
+const AUTH={'auth/popup-blocked':'Browserul a blocat fereastra de conectare. Permite ferestrele pentru Unda și încearcă din nou.','auth/popup-closed-by-user':'Conectarea a fost întreruptă.','auth/cancelled-popup-request':'Conectarea a fost întreruptă.','auth/user-cancelled':'Conectarea a fost întreruptă.','auth/network-request-failed':'Nu există conexiune la internet.','auth/unauthorized-domain':'Această adresă nu este autorizată pentru conectare.','auth/account-exists-with-different-credential':'Ai deja un cont cu acest email. Conectează-te cu serviciul folosit prima dată.','auth/too-many-requests':'Prea multe încercări. Așteaptă câteva minute.','auth/user-mismatch':'Alege același cont cu care ești conectat.'}
+const authText=e=>AUTH[e?.code]||'Conectare nereușită. Încearcă din nou.'
+async function deleteAccount(){
+ if(!navigator.onLine)return statusText(AUTH['auth/network-request-failed'])
+ if(!confirm('Ștergi definitiv contul Unda?\n\nSe șterg listele, favoritele și progresul din cont. Piesele adăugate cât ai fost conectat se șterg și de pe acest dispozitiv. Dacă vrei să le păstrezi, fă întâi un backup din Meniu.'))return
+ const b=$('removeAccount');b.disabled=true;statusText('Se șterge contul…');a.pause();connected=false
+ try{await cloud.remove()}catch(e){b.disabled=false;connected=true;return statusText(e?.code?.startsWith('auth/')?authText(e)+' Contul nu a fost șters.':'Contul nu a fost șters complet. Verifică conexiunea și încearcă din nou.')}
+ restoring=true
+ for(const k of Object.keys(localStorage))if(k.startsWith(prefix))localStorage.removeItem(k)
+ db?.close();await new Promise(done=>{const r=indexedDB.deleteDatabase('unda-'+userId);r.onsuccess=r.onerror=r.onblocked=done})
+ location.reload()
+}
 async function boot(){
  $('account').onclick=()=>$('profileBox').showModal()
  if(window.undaConfig)try{cloud=await openCloud(window.undaConfig);userId=cloud.user?.uid||''}catch{statusText('Nu am putut deschide contul. Modul local rămâne disponibil.')}
- for(let provider of ['google','apple']){
- $(provider).hidden=!!userId||!cloud
- $(provider).onclick=()=>cloud.login(provider).catch(e=>statusText('Conectare nereușită • '+e.code))
+ for(let provider of ['google','facebook','apple']){
+ $(provider).hidden=!!userId||!cloud||!(window.undaConfig.providers||['google']).includes(provider)
+ $(provider).onclick=()=>cloud.login(provider).catch(e=>statusText(authText(e)))
  }
- $('copyLocal').hidden=$('logout').hidden=!userId
+ $('copyLocal').hidden=$('logout').hidden=$('removeAccount').hidden=!userId;$('removeAccount').onclick=deleteAccount
  if(userId){
  $('loginLabel').textContent='Contul meu';$('identity').textContent=cloud.user.displayName||'Cont Unda'
  statusText('Se verifică sincronizarea…');$('logout').onclick=()=>cloud.logout();$('copyLocal').onclick=copyGuest
