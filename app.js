@@ -129,7 +129,7 @@ function select(t,start=true,offset=0,prepared=false){
  if(offset>0)a.currentTime=offset; if(start)resume()
  if(prepared){a.onloadedmetadata();a.onplay()}
 }
-function resume(){if(window.audioInterrupted?.())return;if(a.paused&&!window.castPlayer&&!document.hidden)window.renewSound?.();if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
+function resume(automatic){if(window.beforeStart?.(automatic===true)===false)return;if(a.paused&&!window.castPlayer&&!document.hidden)window.renewSound?.();if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
 function move(n){if(window.castPlayer)return window.castPlayer.step(n);for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(current)+i*n+queue.length)%queue.length];if(!missing(t))return select(t)}}
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
 $('play').onclick=()=>window.castPlayer?window.castPlayer.toggle():a.paused?resume():a.pause()

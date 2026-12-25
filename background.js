@@ -7,7 +7,7 @@
  eachPlayer(player=>{
   player.setAttribute('playsinline','')
   player.addEventListener('play',playbackSession)
-  player.addEventListener('play',()=>{if(player===a&&interrupted())interruption()})
+  player.addEventListener('play',()=>{if(player===a&&interrupted()&&(session?.state==='interrupted'||window.tapped()))interruption()})
  })
  const session=navigator.audioSession,STOPPED='Procesare audio suspendată de sistem. Efectele revin la următoarea pornire din aplicație.'
  let pending=null,recovery
@@ -16,6 +16,7 @@
  function interruption(){
   if(window.castPlayer){pending=null;return}
   if(interrupted()){
+   if(Date.now()<stuck)return
    clearTimeout(recovery)
    if(!a.paused&&!a.ended){
     pending={track:current,player:a,src:a.src,time:a.currentTime}
@@ -29,7 +30,7 @@
   const was=pending
   pending=null
   if(current!==was.track||a!==was.player||a.src!==was.src||!a.paused||a.ended||Math.abs(a.currentTime-was.time)>.5)return
-  resume()
+  resume(true)
  }
  session?.addEventListener?.('statechange',interruption)
  function contextChanged(){
@@ -56,7 +57,7 @@
  function leaveContext(){
   if(!pending||!document.hidden||session?.state!=='active'||graph?.ctx.state!=='interrupted'||a!==processed)return
   if(current!==pending.track||a.src!==pending.src)return
-  pending=null;broken=true;bypassEffects(STOPPED,true);resume()
+  pending=null;broken=true;bypassEffects(STOPPED,true);resume(true)
  }
  // A context can also stop while it still reports that it is running. The player
  // moves on, in silence. Seen by its clock: wake it once, then leave it.
@@ -108,12 +109,60 @@
   if(!e.isTrusted||!broken||!suspendedMode||a!==direct||a.paused||a.ended||document.hidden||window.castPlayer||performance.now()-automatic<30000)return
   automatic=performance.now();mode=suspendedMode;suspendedMode='';forceDirect=false;rebuild(true)
  })
+ // A pause that the app did not ask for: the car or the headphones left, a call, or
+ // another app took over. The engine often dies with it, while it still reports that it
+ // is running, so what it says is trusted only after a pause of our own.
+ let own=0,ownTrack=null,stop=null,doubt=0
+ const away=()=>(Date.now()-stop.at)/1000
+ const alive=most=>stop.ours&&away()<most&&graph?.ctx.state==='running'&&graph.ctx.currentTime-stop.clock>away()*.7-.2
+ eachPlayer(player=>{
+  const pause=player.pause;player.pause=function(){own=Date.now();ownTrack=current;return pause.call(this)}
+  player.addEventListener('pause',()=>{
+   if(player!==a||a.ended)return
+   const ours=Date.now()-own<400&&!pending
+   stop={ours,at:Date.now(),clock:graph?.ctx.currentTime||0,track:ours?ownTrack:current};if(!ours)fresh=true
+  })
+  player.addEventListener('play',()=>{if(player===a)leaveEngine()})
+  player.addEventListener('playing',()=>{if(player===a)stop=null})
+ })
+ // Another output, without a pause: from here one pause and play is enough for a new start.
+ navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(!direct.captureStream){fresh=true;doubt=Date.now()+120000}})
+ // Pausing and starting the same song again and again is what people do in silence.
+ function silent(){
+  if(!stop?.ours||stop.track!==current||away()>10)return false
+  const again=Date.now()<doubt;doubt=Date.now()+15000;return again
+ }
+ // A start without a tap in the app: lock screen, headphones, steering wheel, or by itself.
+ // No new engine can be made there. Unless the old one is surely alive, the music goes on
+ // without effects, and they return with the first tap in the app.
+ function leaveEngine(suspect=false){
+  if(!stop||window.tapped()||direct.captureStream||window.castPlayer)return
+  if(a===processed&&graph){
+   if(!suspect&&alive(10)){stop=null;return}
+   stop=null;clearTimeout(recovery);pending=null;broken=true;clock=-1;bypassEffects(STOPPED,true)
+  }else if(a===direct&&(suspect||!stop.ours)){stop=null;reload()}
+ }
+ const reload=()=>{if(!a.src)return;const at=a.currentTime,playing=!a.paused;a.src=a.src;if(at>0)a.currentTime=at;if(playing)a.play().catch(()=>{})}
+ // Every start passes here. A start that somebody asked for also goes ahead when the
+ // phone never reported the end of an interruption.
+ let stuck=0,suspect=false
+ window.beforeStart=automatic=>{
+  if(automatic){if(interrupted())return false;leaveEngine();return true}
+  stuck=session?.state==='interrupted'?Date.now()+3000:0;suspect=silent()||interrupted()
+  if(interrupted()&&!stop)stop={ours:false,at:Date.now(),clock:0,track:current}
+  pending=null;clearTimeout(recovery);leaveEngine(suspect)
+  const player=a,src=a.src,at=a.currentTime
+  if(!direct.captureStream)setTimeout(()=>{
+   if(player===a&&a===direct&&a.src===src&&!a.paused&&!a.seeking&&a.readyState>2&&a.currentTime===at&&!window.castPlayer)reload()
+  },3500)
+  return true
+ }
  // Before a start in the open app. iOS can leave players silent after the app was closed
  // or left, with no error: there the engine is new for the first start.
  window.renewSound=()=>{
   if(!window.tapped())return
-  const again=fresh&&!direct.captureStream,back=!!suspendedMode
-  fresh=false
+  const again=(fresh||suspect||stop&&!alive(1e9))&&!direct.captureStream,back=!!suspendedMode
+  fresh=suspect=false;stop=null
   if(!again&&!broken){if(back)applyMode(suspendedMode);return}
   if(back){mode=suspendedMode;suspendedMode='';forceDirect=false}
   if(graph&&(back||a===processed)){rebuild(false);return}
