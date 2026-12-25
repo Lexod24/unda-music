@@ -97,7 +97,7 @@ function home(){
  }
  window.homeHint?.(box)
  if(current){heading('Continuă să asculți');card(box,current,queue,'hero')}
- window.homeShortcuts?.(box)
+ window.homeWish?.(box);window.homeShortcuts?.(box)
  const recent=resolveKeys(getData('playback')?.recent)
  const liked=tracks.filter(t=>t.like)
  for(const [title,items] of [[recent.length?'Recente':'Din bibliotecă',recent.length?recent:tracks],['Favorite',liked]]){
@@ -130,6 +130,7 @@ window.trackMenu=(t,pick,remove)=>{
   add('Redă următoarea',()=>enqueue(true))
   add('Redă la urmă',()=>enqueue(false))
  }
+ if(t.file||t.id.startsWith('demo'))add('Piese asemănătoare',()=>window.openSimilar(t))
  add('Adaugă în playlist',()=>editList(t))
  extra.push(add('Informații audio',()=>window.audioDetails(t)),add('Detalii și copertă',()=>window.editTags(t)))
  add(t.like?'Elimină din favorite':'Adaugă la favorite',()=>favorite(t))

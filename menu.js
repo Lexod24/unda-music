@@ -5,7 +5,7 @@ const paths={
  car:'M4 16v-4l2-6h12l2 6v4M4 12h16M4 16h16v3h-3v-3M7 16v3H4',eq:'M5 3v7m0 8v3M3 14h4M12 3v1m0 8v9M10 8h4M19 3v9m0 8v1M17 16h4',star:'m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.2 1.2-6.3L3 9.600l6.300-.800Z',
  head:'M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H4ZM17 14h3v6h-3Z',level:'M4 10v4h4l5 4V6L8 10ZM17 9a4 4 0 0 1 0 6',blend:'M3 17c6 0 6-10 12-10h6M3 7c6 0 6 10 12 10h6',cast:'M3 9V5h18v14h-7M3 13a6 6 0 0 1 6 6M3 17a2 2 0 0 1 2 2',
  sort:'M4 6h16M7 12h10M10 18h4',check:'m4 12 5 5L20 6',plus:'M12 4v16M4 12h16',save:'M12 3v12m-5-5 5 5 5-5M4 20h16',theme:'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3a3 3 0 0 0 3-3c0-5-4-9-9-9Z',
- wave:'M3 12h2l2-7 4 15 4-13 2 5h4',chart:'M4 20V10m6 10V4m6 16v-7m4 7H2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 6 0 0 1 16 0',awake:'M12 4V2m0 20v-2m8-8h2M2 12h2m13-5 1.500-1.500M5.500 18.500 7 17m10 0 1.500 1.500M5.500 5.500 7 7m9 5a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h7',text:'M4 5h16v11H11l-5 4v-4H4ZM8 9h8M8 12h5',grid:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'
+ wave:'M3 12h2l2-7 4 15 4-13 2 5h4',chart:'M4 20V10m6 10V4m6 16v-7m4 7H2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 6 0 0 1 16 0',awake:'M12 4V2m0 20v-2m8-8h2M2 12h2m13-5 1.500-1.500M5.500 18.500 7 17m10 0 1.500 1.500M5.500 5.500 7 7m9 5a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',spark:'M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900ZM19 16v5M16.500 18.500h5',near:'M9 12a5 5 0 1 0 0 .01M15 7a5 5 0 1 1 0 10',list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h7',text:'M4 5h16v11H11l-5 4v-4H4ZM8 9h8M8 12h5',grid:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'
 }
 const icon=name=>'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 const onOff=v=>v?'Pornit':'Oprit'
@@ -23,6 +23,8 @@ const leave=run=>()=>{run();close()}
 // was behind it, such as the bottom bar.
 let started=null,last=null
 document.addEventListener('pointerdown',e=>{started=e.target},true)
+// Typing between two taps means the second one is intended.
+document.addEventListener('input',()=>{last=null},true)
 document.addEventListener('click',e=>{
  if(!e.isTrusted||!e.detail)return
  const inside=x=>x?.closest?.('dialog'),now=performance.now(),windows=[...document.querySelectorAll('dialog[open]')].map(d=>d.id).join()
@@ -35,6 +37,7 @@ const playing=()=>current?trackInfo(current).name:''
 // [icon, name, description, other words for search, action, state]
 const groups={
  'Ascultare':[
+  ['spark','Mixul meu','Spui ce vrei, din piesele tale','generator playlist automat ai inteligent dorinta atmosfera energie sport drum relaxare',()=>show('Mixul meu')],
   ['moon','Temporizator','Oprește automat muzica','sleep temporizator noapte ora timer',leave(()=>openSleep()),()=>$('sleep').classList.contains('on')?$('sleepLabel').textContent:''],
   ['queue','Urmează','Ordinea de redare','coada ordine salvare urmatoarea reordonare m3u',()=>at('Urmează'),()=>{const n=queue.length-queue.indexOf(current)-1;return n>0?n+(n===1?' piesă':' piese'):''}],
   ['mark','Marcaje','Salvează momentele preferate','bookmark repetare bucla a-b sectiune',()=>at('Redare','Marcaje'),()=>{const n=current&&getData('marks_'+keyOf(current))?.length;return n?String(n):''}],
@@ -45,6 +48,7 @@ const groups={
   ['cast','Dispozitive','Boxe, căști, AirPlay, Google Cast','bluetooth televizor iesire',leave(()=>$('devices').click())]
  ],
  'Sunet':[
+  ['spark','Sunet inteligent','Reglaj propus pentru fiecare piesă','ai automat egalizare adaptiv corectare echilibru',()=>show('Sunet inteligent'),()=>cfg.smart?'Pornit':''],
   ['eq','Egalizator','Profiluri, benzi, bas, căști','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
   ['level','Restabilește sunetul','Repornește audio, cu efectele păstrate','sunet mut repara volum silentios',leave(()=>window.repairSound())],
   ['star','Calitatea piesei','Analiză și comparație cu originalul','lufs flac mp3 inalte bitrate',()=>at('Calitate')],
@@ -58,6 +62,7 @@ const groups={
   ['plus','Adaugă muzică','Fișiere, foldere sau linkuri','import incarca',leave(()=>$('add').click())],
   ['sort','Sortare și filtre','Artiști, albume, genuri, duplicate','organizare colectii top neascultate lossless',()=>at('Bibliotecă'),()=>collectionLabel()],
   ['check','Selectează mai multe','Acțiuni pentru mai multe piese','multiplu',()=>{at('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>b.textContent.startsWith('Selectează')).click()}],
+  ['near','Piese asemănătoare','După cum sună piesa curentă','similar radio recomandari la fel',()=>window.openSimilar(current)],
   ['save','Backup','Salvează și restaurează biblioteca','restaurare copie export telefon nou',()=>at('Backup')]
  ],
  'Aplicație':[
@@ -72,7 +77,7 @@ const groups={
 }
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 // The functions of the simple view. The others appear by search or with one tap.
-const basic=['Temporizator','Urmează','Mod auto','Dispozitive','Egalizator','Restabilește sunetul','Adaugă muzică','Backup','Teme și culori','Cont']
+const basic=['Mixul meu','Temporizator','Urmează','Mod auto','Dispozitive','Egalizator','Restabilește sunetul','Adaugă muzică','Backup','Teme și culori','Cont']
 const all=Object.values(groups).flat(),level=window.undaLevel
 function levelSwitch(){
  const box=el('div','',panel,'levels');if(level.simple)el('p','Funcțiile esențiale, la îndemână. Pe celelalte le găsești prin căutare.',panel,'levelInfo');box.setAttribute('role','group');box.ariaLabel='Modul de afișare'
@@ -102,7 +107,7 @@ $('goMenu').onclick=$('menuTop').onclick=$('coverMenu').onclick=window.openMenu
 $('studioBack').onclick=window.openMenu
 
 // Frequent actions, visible in the player and on Home. The user can choose them.
-const short={'Temporizator':'Timer','Viteză și salturi':'Viteză','Calitatea piesei':'Calitate','Calibrare pentru căști':'Calibrare','Volum uniform':'Volum','Profil pentru fiecare ieșire':'Ieșiri','Sunet avansat':'Sunet','Adaugă muzică':'Adaugă','Sortare și filtre':'Sortare','Selectează mai multe':'Selecție','Teme și culori':'Teme','Modele de spectru':'Spectru','Statistici și istoric':'Statistici','Ecran și repaus':'Ecran','Ascultare privată':'Privat'}
+const short={'Temporizator':'Timer','Sunet inteligent':'Reglaj','Piese asemănătoare':'Similare','Viteză și salturi':'Viteză','Calitatea piesei':'Calitate','Calibrare pentru căști':'Calibrare','Volum uniform':'Volum','Profil pentru fiecare ieșire':'Ieșiri','Sunet avansat':'Sunet','Adaugă muzică':'Adaugă','Sortare și filtre':'Sortare','Selectează mai multe':'Selecție','Teme și culori':'Teme','Modele de spectru':'Spectru','Statistici și istoric':'Statistici','Ecran și repaus':'Ecran','Ascultare privată':'Privat'}
 const usual={home:['Temporizator','Egalizator','Urmează','Mod auto','Statistici și istoric'],player:['Urmează','Marcaje','Calitatea piesei']}
 const chosenFor=k=>(cfg[k]||(level.simple?k==='home'?['Temporizator','Egalizator','Mod auto']:[]:usual[k])).map(name=>all.find(i=>i[1]===name)).filter(Boolean)
 function strip(box,k,last){

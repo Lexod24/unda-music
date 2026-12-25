@@ -67,14 +67,14 @@ async function readTags(t){
  const id=stamp(t.file)
  try{
   const saved=await tagCache('readonly',s=>s.get(keyOf(t)))
-  if(saved?.id===id)return {...saved.info,art:saved.cover?coverURL(saved.cover):null}
+  if(saved?.id===id&&saved.v===2)return {...saved.info,art:saved.cover?coverURL(saved.cover):null}
  }catch{}
  const info=await readAlbum(t.file)
  try{
   let cover=null
   if(info.art){cover=await smallCover(info.art);URL.revokeObjectURL(info.art);info.art=coverURL(cover)}
   const {art,...rest}=info
-  await tagCache('readwrite',s=>s.put({id,info:rest,cover},keyOf(t)))
+  await tagCache('readwrite',s=>s.put({id,v:2,info:rest,cover},keyOf(t)))
  }catch{}
  return info
 }

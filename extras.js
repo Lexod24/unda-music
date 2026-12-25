@@ -46,7 +46,7 @@ window.selectionTools=box=>{
  if(!window.castPlayer)run('Redă la urmă',list=>{const rest=list.filter(t=>t!==current&&!missing(t));queue=queue.filter(t=>!rest.includes(t)).concat(rest);resetShuffle();remember(false);endSelection();message('Adăugate la urmă: '+rest.length)})
  run('În playlist',list=>toPlaylist(list))
  run('Favorite',list=>{for(const t of list)if(!t.like){t.like=true;save(t);publishTrack(t)}endSelection()})
- if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+list.length+' piese din bibliotecă?')){endSelection();removeTracks(list)}})
+ if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+(list.length===1?'o piesă':list.length+' piese')+' din bibliotecă?')){endSelection();removeTracks(list)}})
  button(box,'Gata',endSelection)
  queueMicrotask(mark)
  return true
@@ -61,7 +61,7 @@ $('rows').addEventListener('click',e=>{
  picked.has(t)?picked.delete(t):picked.add(t);drawTools()
 },true)
 function toPlaylist(list){
- show('Bibliotecă');panel.replaceChildren();title('Adaugă '+list.length+' piese în playlist')
+ show('Bibliotecă');panel.replaceChildren();title('Adaugă '+(list.length===1?'o piesă':list.length+' piese')+' în playlist')
  for(const id of playlists())act(getData(id).name,()=>{const l=getData(id);put(id,{...l,keys:[...new Set([...l.keys,...list.map(keyOf)])]});close();endSelection()})
  const name=window.studioKit.field('Playlist nou')
  act('Creează playlist',()=>{if(name.value.trim()){newList(name.value,list);close();endSelection()}})

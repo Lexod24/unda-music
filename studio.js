@@ -3,7 +3,7 @@ const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Urmeaz�
 const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal','LED','Curcubeu','Cascadă','Pulsație','Particule','Stereo']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
 const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5],virtualBass:[0,100]}
-const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],home:null,player:null,virtualBass:0,crossfeed:false,awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
+const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],home:null,player:null,smart:false,virtualBass:0,crossfeed:false,awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
 const validEq=v=>Array.isArray(v)&&v.length===10&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=12)
 const inRange=(k,v)=>Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1]
 // Accepts only known, valid settings. Used for stored data and for backups.
@@ -98,7 +98,7 @@ function rows(q){
  const rule=[()=>true,local,t=>!!t.src&&!local(t),missing,t=>dups.has(dup(t)),t=>!!stat(t).plays,t=>!stat(t).plays,t=>Date.now()-t.date<=2592e6,t=>albumInfo.get(t)?.lossless||/\.(flac|wav|aiff)$/i.test(t.file?.name||t.src),t=>meta(t).duration>1800,t=>Date.now()-stat(t).last>2592e6][filters.indexOf(filter)]
  list=list.filter(rule)
  if(filter==='Top 25')return list.sort((a,b)=>stat(b).plays-stat(a).plays).slice(0,25)
- const compare={'Titlu':(a,b)=>order(meta(a).name,meta(b).name),'Artist':(a,b)=>order(meta(a).artist,meta(b).artist),'Durată':(a,b)=>meta(b).duration-meta(a).duration,'Adăugate recent':(a,b)=>(b.date||0)-(a.date||0),'Frecvență':(a,b)=>(albumInfo.get(b)?.rate||0)-(albumInfo.get(a)?.rate||0)}[sort]
+ const compare={'Energie':(a,b)=>(window.soundOf(b)?.energy??-99)-(window.soundOf(a)?.energy??-99),'Ritm':(a,b)=>(window.soundOf(b)?.tempo??-1)-(window.soundOf(a)?.tempo??-1),'Titlu':(a,b)=>order(meta(a).name,meta(b).name),'Artist':(a,b)=>order(meta(a).artist,meta(b).artist),'Durată':(a,b)=>meta(b).duration-meta(a).duration,'Adăugate recent':(a,b)=>(b.date||0)-(a.date||0),'Frecvență':(a,b)=>(albumInfo.get(b)?.rate||0)-(albumInfo.get(a)?.rate||0)}[sort]
  return compare?list.sort(compare):list
 }
 window.collection=rows
@@ -124,9 +124,9 @@ eachPlayer(p=>p.addEventListener('playing',()=>window.drawActive()))
 function library(){
  title('Colecții inteligente')
  choice('Afișează',filters,filter,v=>filter=v)
- choice('Sortează',['Ordinea implicită','Titlu','Artist','Durată','Adăugate recent','Frecvență'],sort,v=>sort=v)
+ choice('Sortează',['Ordinea implicită','Titlu','Artist','Durată','Adăugate recent','Frecvență','Energie','Ritm'],sort,v=>sort=v)
  const apply=applySort
- act('Afișează piesele',()=>{group='';apply()}).className='accent'
+ act('Afișează piesele',()=>{group='';if(['Energie','Ritm'].includes(sort)&&!tracks.some(window.soundOf))return show('Mixul meu');apply()}).className='accent'
  act('Resetează filtrele',()=>{resetCollection();apply()})
  act('Selectează mai multe piese',()=>{apply();window.startSelection()})
  title('Explorează după')
@@ -371,18 +371,18 @@ function crossfeed(ctx,input,output){
  return on=>parts.forEach((n,i)=>n.gain.setTargetAtTime(on?(i%2?-.3:.3):0,ctx.currentTime,.03))
 }
 window.toneBands=()=>{
- const tuning=window.tuningNow?.()
+ const tuning=window.tuningNow?.(),own=window.smartTone?.(current)
  return [...toneValues().map((gain,i)=>({type:i===0?'lowshelf':i===4?'highshelf':'peaking',frequency:hz[i],Q:.85,gain})),
-  ...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]})),
+  ...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]+(own?.[i]||0)})),
   {type:'lowshelf',frequency:95,gain:cfg.bass+(tuning?.bass||0)},{type:'highshelf',frequency:2800,gain:tuning?.treble||0}]
 }
-window.extraEnabled=()=>!!(cfg.virtualBass||cfg.crossfeed||(cfg.auto&&current?.file)||window.missingHighs?.(current)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.tuningNow?.())
+window.extraEnabled=()=>!!(window.smartTone?.(current)||(cfg.smart&&current?.file)||cfg.virtualBass||cfg.crossfeed||(cfg.auto&&current?.file)||window.missingHighs?.(current)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.tuningNow?.())
 window.tuneStudio=slow=>{
  if(!fx)return
  const {filters,shelf,treble,gain,pan,matrix,highs,deep,cross,ctx,limited}=fx,plain=window.isComparing?.()
  const set=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.02)
- const tuning=window.tuningNow?.(),bass=cfg.bass+(tuning?.bass||0),high=tuning?.treble||0
- filters.forEach((f,i)=>set(f.gain,plain?0:cfg.eq[i]))
+ const tuning=window.tuningNow?.(),bass=cfg.bass+(tuning?.bass||0),high=tuning?.treble||0,own=window.smartTone?.(current)
+ filters.forEach((f,i)=>set(f.gain,plain?0:cfg.eq[i]+(own?.[i]||0)))
  set(shelf.gain,plain?0:bass);set(treble.gain,plain?0:high);set(pan.pan,plain?0:cfg.balance/100)
  const w=plain?1:cfg.width/100
  matrix.forEach((n,i)=>set(n.gain,(1+(i===0||i===3?w:-w))/2))
@@ -490,7 +490,7 @@ function reconfigure(){
 function sound(){
  title('Traseu audio')
  const processing=a===processed&&graph&&!window.castPlayer&&!window.airRouting
- const effects=processing?[cfg.auto&&current?.file&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte reconstruite',cfg.tuning&&'Calibrare '+cfg.tuning,cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.virtualBass&&'Bas virtual',cfg.crossfeed&&'Spațiu natural',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
+ const effects=processing?[cfg.auto&&current?.file&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte reconstruite',cfg.tuning&&'Calibrare '+cfg.tuning,window.smartTone?.(current)&&'Sunet inteligent',cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.virtualBass&&'Bas virtual',cfg.crossfeed&&'Spațiu natural',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
  const path=el('ol','',panel,'path')
  for(const [name,value] of [
   ['Fișier original',$('quality').textContent],
@@ -512,7 +512,8 @@ function sound(){
  knob('Crossfade','overlap',0,12,' s');knob('Pornire lină','fade',0,5,' s')
  note('Tranzițiile depind de format și de permisiunile browserului. Pe telefon, redarea în fundal poate limita suprapunerea.')
  act('Oprește toate efectele',()=>{
-  Object.assign(cfg,{amp:0,bass:0,balance:0,width:100,eq:Array(10).fill(0),auto:false,overlap:0,fade:0,continuous:false,restore:false,tuning:'',virtualBass:0,crossfeed:false})
+  Object.assign(cfg,{amp:0,bass:0,balance:0,width:100,eq:Array(10).fill(0),auto:false,overlap:0,fade:0,continuous:false,restore:false,tuning:'',smart:false,virtualBass:0,crossfeed:false})
+  if(current&&getData('tone_'+keyOf(current))?.on)put('tone_'+keyOf(current),{on:false},false)
   persist();unstage();applyMode('Original');show('Sunet')
  })
 }
@@ -573,7 +574,7 @@ function backup(){
   const parts=[],items=tracks.map(t=>{
    const key=keyOf(t),f=include.checked&&t.file
    if(f)parts.push(f)
-   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),lyrics:words.get(key),stats:stat(t)}
+   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
   })
   const lists=playlists().map(id=>({id,...getData(id)}))
   const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{}},playback:getData('playback'),settings:{...window.undaLevel.record(),studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
@@ -593,7 +594,7 @@ function backup(){
    if(unda!==1||!Array.isArray(items)||!Array.isArray(lists))throw Error()
    let pos=n
    const pending=items.map(x=>{
-    const {key,size,filename,type,date,marks,stats}=x,chapters=window.checkChapters(x.chapters),lyrics=window.checkLyrics(x.lyrics)
+    const {key,size,filename,type,date,marks,stats}=x,chapters=window.checkChapters(x.chapters),lyrics=window.checkLyrics(x.lyrics),tone=typeof x.tone?.on==='boolean'?{on:x.tone.on}:undefined
     if(!valid(key)||typeof x.name!=='string'||!Number.isSafeInteger(size)||size<0||pos+size>file.size-12)throw Error()
     if(marks&&(!Array.isArray(marks)||marks.some(m=>!Number.isFinite(m.at)||typeof m.name!=='string')))throw Error()
     const progress=stats&&typeof stats==='object'?Object.fromEntries(['last','plays','seconds','duration'].filter(k=>Number.isFinite(stats[k])).map(k=>[k,stats[k]])):null
@@ -602,12 +603,12 @@ function backup(){
     if(typeof x.meta?.cover==='string'&&x.meta.cover.startsWith('data:image/jpeg;base64,'))meta.cover=x.meta.cover
     const f=size?new File([file.slice(pos,pos+size)],filename,{type,lastModified:date}):undefined
     pos+=size
-    return {key,f,marks,chapters,lyrics,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
+    return {key,f,marks,chapters,lyrics,tone,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
    })
    if(pos!==file.size-12||lists.some(p=>!/^p_[a-f0-9-]{36}$/.test(p.id)||typeof p.name!=='string'||!Array.isArray(p.keys)||!p.keys.every(valid)))throw Error()
    if(playback&&(![playback.queue,playback.recent].every(v=>Array.isArray(v)&&v.every(valid))||!Number.isFinite(playback.seconds)||(playback.track&&!valid(playback.track))))throw Error()
    started=true
-   for(const {key,f,marks,chapters,lyrics,stats,...data} of pending){
+   for(const {key,f,marks,chapters,lyrics,tone,stats,...data} of pending){
     let t=findTrack(key)
     if(!t&&key.startsWith('demo'))continue
     const next=t?{...t,like:t.like||data.like,meta:t.meta||data.meta}:{...data,id:'remote:'+key,key,date:Date.now(),source:'De reconectat'}
@@ -616,6 +617,7 @@ function backup(){
     if(t)Object.assign(t,next);else tracks.push(next)
     if(marks&&!getData('marks_'+key))put('marks_'+key,marks,false)
     if(chapters&&!getData('chapters_'+key))put('chapters_'+key,chapters,false)
+    if(tone&&!getData('tone_'+key))put('tone_'+key,tone,false)
     if(lyrics)await window.keepLyrics(key,lyrics)
     if(stats&&!getData('stats_'+key))put('stats_'+key,stats,false)
    }

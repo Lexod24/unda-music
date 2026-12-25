@@ -59,7 +59,7 @@ window.analyse=t=>{
  const p=chain.then(run).then(r=>r===LATER?known.get(t)||null:r).catch(e=>{if(e!==LATER)known.set(t,null);return known.get(t)||null}).finally(()=>busy.delete(t))
  chain=p;busy.set(t,p);return p
 }
-window.forgetQuality=t=>{known.delete(t);tagCache('readwrite',s=>s.delete('q1_'+keyOf(t))).catch(()=>{})}
+window.forgetQuality=t=>{known.delete(t);window.forgetSound?.(t);tagCache('readwrite',s=>s.delete('q1_'+keyOf(t))).catch(()=>{})}
 
 // --- One fixed gain per track. Dynamics stay as mastered. Quiet tracks are
 // raised only as far as their own peaks allow.

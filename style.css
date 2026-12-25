@@ -591,7 +591,7 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 #activeNow button{min-height:36px;padding:6px 13px;border-radius:18px;font-size:13px;color:var(--gold);border:1px solid #dbb58370}
 .installed article>#activeNow{grid-column:1/-1}
 #eqAll{display:none}
-#settings.brief>*:not(.line,#hearOriginal,#advice,#modes,#mine:not(:empty),#amountRow,#eqAll){display:none!important}
+#settings.brief>*:not(.line,#hearOriginal,#advice,#modes,#mine:not(:empty),#amountRow,#smartOpen,#eqAll){display:none!important}
 #settings.brief #eqAll{display:block;width:100%;min-height:48px;margin-top:14px;color:var(--gold);background:#ffffff14;border-radius:12px;font-size:14px}
 #settings.brief #modes{grid-template-columns:repeat(2,1fr);gap:9px}
 #settings.brief #modes button{min-height:58px;font-size:16px}

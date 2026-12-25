@@ -28,7 +28,7 @@ function publishTrack(t){
  if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link})
 }
 function forget(t){
- for(const kind of ['marks_','stats_','chapters_']){
+ for(const kind of ['marks_','stats_','chapters_','tone_']){
  const id=kind+keyOf(t)
  delete state[id];try{localStorage.removeItem(prefix+id)}catch{}
  }
@@ -209,7 +209,7 @@ async function copyGuest(){
  }
  guest.close()
  for(const k of Object.keys(localStorage)){
- const id=k.match(/^unda\.v2\.guest\.((?:marks|stats|chapters)_.+)$/)?.[1],value=id&&!getData(id)&&JSON.parse(localStorage.getItem(k)).value
+ const id=k.match(/^unda\.v2\.guest\.((?:marks|stats|chapters|tone)_.+)$/)?.[1],value=id&&!getData(id)&&JSON.parse(localStorage.getItem(k)).value
  if(value)put(id,value,false)
  }
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith('unda.v2.guest.p_'))){
