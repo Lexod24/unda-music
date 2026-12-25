@@ -8,6 +8,7 @@ dock.forEach((b,i)=>{
  b.onclick=()=>go(pages[i])
 })
 function go(next){
+ const from=window.coverSpot?.()
  page=next;body.dataset.page=page
  dock.forEach((b,i)=>b.setAttribute('aria-current',pages[i]===page?'page':'false'))
  if(next==='home')home()
@@ -19,6 +20,7 @@ function go(next){
  }
  $('query').blur()
  window.dispatchEvent(new Event('resize'))
+ window.moveCover?.(from)
 }
 function focus(on){
  body.classList.toggle('focusMode',on)
@@ -90,10 +92,11 @@ function home(){
   },style)
   b.innerHTML='<img alt=""><span><b></b><small></small></span><time hidden></time>'
   paintTrack(t,b)
-  if(style==='hero')b.insertAdjacentHTML('beforeend',I.Play)
+  if(style==='hero')b.insertAdjacentHTML('beforeend',a.paused&&!window.castPlayer?I.Play:I.AudioLines)
  }
- window.homeHint?.(box);window.homeShortcuts?.(box)
+ window.homeHint?.(box)
  if(current){heading('Continuă să asculți');card(box,current,queue,'hero')}
+ window.homeShortcuts?.(box)
  const recent=resolveKeys(getData('playback')?.recent)
  const liked=tracks.filter(t=>t.like)
  for(const [title,items] of [[recent.length?'Recente':'Din bibliotecă',recent.length?recent:tracks],['Favorite',liked]]){
@@ -104,7 +107,7 @@ function home(){
  }
 }
 window.updateViews=home
-eachPlayer(player=>{player.addEventListener("playing",home)})
+eachPlayer(player=>{player.addEventListener("playing",home);player.addEventListener("pause",()=>{if(player===a&&!a.ended)home()})})
 phone.addEventListener('change',()=>{focus(false);home()})
 window.trackMenu=(t,pick,remove)=>{
  const panel=$('actions'),box=$('commands')

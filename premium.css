@@ -1,0 +1,235 @@
+/* The cover lights the room; the song is one line. Everything else stays quiet.
+   Three layouts: phone (P), portrait tablet (T), landscape tablet and computer (D). */
+:root{--ink:#0c0d0f;--quiet:#b5b2ad;--gold-soft:color-mix(in srgb,var(--gold) 13%,transparent);--muted:#aaa7a2}
+#room{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--ink);pointer-events:none}
+#room i{position:absolute;inset:-12%;background-size:100% 100%;opacity:0;filter:blur(46px) saturate(1.35);transition:opacity 1.1s ease}
+#room i.on{opacity:.62}
+#room:after{content:'';position:absolute;inset:0;background:linear-gradient(#0c0d0f59,#0c0d0fc4 46%,#0c0d0ff0)}
+:root:not(.ambient) #room i,:root.oled #room i{display:none}
+:root.oled #room{background:#000}:root.oled #room:after{display:none}
+:root.night #room i.on{opacity:.25}
+:root body:before,:root.ambient body:before{display:none}
+/* The line */
+#track{position:relative;height:38px;margin:2px 0 0}
+#line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#track #seek,#track #seek.wave{position:absolute;inset:0;height:100%;width:100%;margin:0;opacity:1;background:none;-webkit-mask:none;mask:none;cursor:pointer}
+#track #seek::-webkit-slider-thumb{opacity:0;width:26px;height:38px}
+#track #seek::-moz-range-thumb{opacity:0}
+#track #seek:focus-visible{outline:2px solid var(--gold);outline-offset:1px;border-radius:12px;filter:none}
+/* Gold belongs to playing and to what is switched on */
+#play{box-shadow:inset 0 1px #fff6,0 8px 30px #0006}
+#song{font-weight:430;letter-spacing:-.035em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+#artist{color:var(--quiet)}
+:root #sound,:root #sleep{border:0;background:#ffffff12;color:var(--paper);border-radius:24px;min-height:46px}
+:root #sound svg,:root #sleep:not(.on) svg{color:var(--quiet)}
+:root #sound:hover,:root #sleep:hover{background:#ffffff1c}
+:root #sound #profile{color:var(--gold)}
+:root #sleep.on{background:var(--gold);color:#211b14}
+#quick svg,.shortcuts svg{color:var(--paper)}
+#quick button,.shortcuts button{color:var(--quiet)}
+:root #artwork>button{background:#0c0d0f8c;border-color:#ffffff24;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);color:#fff}
+#switchView svg{color:inherit}
+#coverMenu{color:#fff}
+#versionButton{opacity:.8}
+#volume input{--gold:var(--paper)}#volume svg{color:var(--quiet)}
+h1{font-size:clamp(27px,2.2vw,38px)}
+/* Lists breathe without rules between the songs */
+.row{border-bottom:0;padding:8px 0}
+.row:before{border-radius:14px}
+.current:before{background:var(--gold-soft)}
+.pick img{width:52px;height:52px;border-radius:10px}
+header{border-bottom:0}
+nav{border-bottom:0;gap:6px;margin:18px 0 10px}
+nav button{padding:9px 14px;border-radius:20px;border:0;color:var(--quiet)}
+nav button:hover{background:#ffffff0d}
+nav button.on{background:#ffffff1a;color:var(--paper)}
+.search{border-color:transparent;background:#ffffff12}
+.studioOpen{border:0;background:#ffffff12;color:var(--paper)}
+#next-up h2{font-size:19px;font-weight:430}
+#next-up .line button{color:var(--quiet);font-size:13px}
+#nextRows{display:grid;gap:2px;margin:12px -10px 0}
+#nextRows .pick{width:100%;padding:7px 10px;border-radius:12px;font-size:14px;gap:12px}
+#nextRows .pick:hover{background:#ffffff0f}
+#nextRows .pick img{width:42px;height:42px;border-radius:8px}
+#nextRows .title{flex:1}
+#nextRows p{padding:0 10px;font-size:14px}
+body.focusMode{background:none!important}
+body.focusMode main #artwork{box-shadow:0 30px 90px #000a}
+#mini{-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5)}
+
+/* D: landscape tablet and computer. One screen, three rooms, nothing below the fold. */
+@media(min-width:761px) and (min-height:551px) and (orientation:landscape){
+ :root:root body:not(.focusMode){--stage:clamp(320px,36vw,calc(100dvh - 318px));width:100%;max-width:none;height:100vh;height:100dvh;overflow:hidden;display:block;padding:0}
+ :root:root body:not(.focusMode) header{position:absolute;z-index:3;top:env(safe-area-inset-top);right:0;left:0;height:74px;padding:0 max(30px,env(safe-area-inset-right)) 0 max(26px,env(safe-area-inset-left));pointer-events:none}
+ :root:root body:not(.focusMode) header>*{pointer-events:auto}
+ :root:root body:not(.focusMode) main{display:grid;grid-template-columns:var(--stage) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;margin:0;height:100%}
+ :root:root body:not(.focusMode):has(#next-up:not([hidden])) main{grid-template-columns:var(--stage) minmax(0,1fr) clamp(270px,21vw,340px)}
+ :root:root body:not(.focusMode) article{position:relative;top:0;display:flex;flex-direction:column;width:auto;max-width:none;height:100%;max-height:none;margin:0;padding:0 28px max(16px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));overflow:hidden auto;scrollbar-width:none;border:0}
+ :root:root body:not(.focusMode) article>*{flex:none}
+ :root:root body:not(.focusMode) #artwork{flex:1 1 0;min-height:150px;width:auto;max-height:calc(var(--stage)*1.12);margin:0 -28px;margin-left:min(-28px,-1*env(safe-area-inset-left));aspect-ratio:auto;border-radius:0;box-shadow:none;background:none;-webkit-mask:linear-gradient(#000 68%,transparent);mask:linear-gradient(#000 68%,transparent)}
+ :root:root body:not(.focusMode) #artwork:after{border:0;background:linear-gradient(#0c0d0f8c,transparent 26%)}
+ :root:root body:not(.focusMode) #artwork>button{bottom:24%;top:auto}
+ :root:root body:not(.focusMode) #artwork>#expand{left:28px;bottom:24%}
+ :root:root body:not(.focusMode) #artwork>#styleView{left:78px}
+ :root:root body:not(.focusMode) #artwork>#switchView{right:28px}
+ :root:root body:not(.focusMode) #artwork>#coverMenu{display:none}
+ :root:root body:not(.focusMode) article>.line{margin:-34px 0 2px;position:relative;z-index:1}
+ :root:root body:not(.focusMode) article>#controls{margin:4px 0 12px}
+ :root:root body:not(.focusMode) #song{font-size:clamp(24px,2.3vw,34px)}
+ :root:root body:not(.focusMode) #controls #play{width:62px;height:62px}
+ :root:root body:not(.focusMode) #volume{display:flex;width:62%;margin:4px auto 0}
+ :root:root body:not(.focusMode) #quick{display:grid;margin-top:6px}
+ :root:root body:not(.focusMode) #quality{margin:0;padding:4px}
+ :root:root body:not(.focusMode) section,:root:root body:not(.focusMode) #next-up{height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;margin:0;padding:92px clamp(20px,2.6vw,46px) 30px}
+ :root:root body:not(.focusMode) #next-up{padding:96px 24px 30px 10px}
+ :root:root body:not(.focusMode) section>.line{display:flex}
+ :root:root body:not(.focusMode) .search{width:clamp(180px,18vw,260px);margin:0}
+ :root:root nav{justify-content:flex-start}
+ #add{padding:10px 18px}
+}
+@media(min-width:761px) and (min-height:551px) and (max-height:760px) and (orientation:landscape){
+ :root:root body:not(.focusMode) :is(#quick,#quality){display:none}
+}
+@media(min-width:761px) and (min-height:551px) and (max-width:1080px) and (orientation:landscape){
+ :root:root body:not(.focusMode){--stage:clamp(320px,40vw,430px)}
+ :root:root body:not(.focusMode) .search{width:100%;margin-top:14px}
+ :root:root body:not(.focusMode) section>.line{display:block}
+}
+
+/* T: portrait tablet. The player is a wide stage, the library has the rest. */
+@media(min-width:761px) and (orientation:portrait){
+ :root:root body:not(.focusMode){width:100%;max-width:none;height:100vh;height:100dvh;overflow:hidden;display:block;padding:0}
+ :root:root body:not(.focusMode) header{position:absolute;z-index:3;top:env(safe-area-inset-top);left:0;right:0;height:76px;padding:0 34px}
+ :root:root body:not(.focusMode) main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0;margin:0;height:100%}
+ :root:root body:not(.focusMode) article{position:relative;top:0;display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);column-gap:34px;align-content:end;width:auto;max-width:none;margin:0;padding:92px 40px 18px 0;border:0;overflow:visible;min-height:46vw}
+ :root:root body:not(.focusMode) article>*{grid-column:2}
+ :root:root body:not(.focusMode) #artwork{grid-area:auto/1/auto/-1;position:absolute;left:0;top:0;bottom:0;width:calc(46% + 20px);height:100%;margin:0;aspect-ratio:auto;border-radius:0;box-shadow:none;background:none;-webkit-mask:linear-gradient(#000 74%,transparent),linear-gradient(90deg,#000 70%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(#000 74%,transparent),linear-gradient(90deg,#000 70%,transparent);mask-composite:intersect}
+ :root:root body:not(.focusMode) #artwork:after{border:0;background:linear-gradient(#0c0d0f8c,transparent 24%)}
+ :root:root body:not(.focusMode) #artwork>button{bottom:27%;top:auto}
+ :root:root body:not(.focusMode) #artwork>#expand{left:34px}
+ :root:root body:not(.focusMode) #artwork>#styleView{left:84px}
+ :root:root body:not(.focusMode) #artwork>#switchView{right:31%}
+ :root:root body:not(.focusMode) #artwork>#coverMenu{display:none}
+ :root:root body:not(.focusMode) article>.line{margin:0 0 6px}
+ :root:root body:not(.focusMode) #song{font-size:30px}
+ :root:root body:not(.focusMode) article>#controls{margin:8px 0 16px}
+ :root:root body:not(.focusMode) #controls #play{width:66px;height:66px}
+ :root:root body:not(.focusMode) #quick{display:grid}
+ :root:root body:not(.focusMode) section{height:100%;overflow:hidden auto;overscroll-behavior:contain;margin:0;padding:22px 40px calc(28px + env(safe-area-inset-bottom))}
+ :root:root nav{justify-content:flex-start}
+}
+
+/* P: phone. The cover reaches the edges of the screen. */
+@media(max-width:760px) and (orientation:portrait){
+ :root:root body[data-page]{width:100%;max-width:none;padding-inline:0}
+ :root:root body[data-page] :is(header,#home,section){padding-inline:20px}
+ :root:root body[data-page] section{margin:0}
+ :root:root body[data-page] #mini{margin:0 12px;border-radius:18px;background:#ffffff17;border-color:#ffffff14}
+ :root:root body[data-page] #dock{padding-inline:10px}
+ :root:root #dock button{color:var(--quiet)}
+ :root:root #dock [aria-current=page]{color:var(--paper);background:none}
+ :root:root #dock [aria-current=page] svg{color:var(--gold)}
+ /* Player */
+ :root:root body[data-page=player]:not(.focusMode) header{position:relative;z-index:3}
+ :root:root body[data-page=player]:not(.focusMode) main{margin:0 0 4px}
+ :root:root body[data-page=player]:not(.focusMode) main article{width:100%;max-width:none;height:100%;margin:0;padding:0 22px;display:flex;flex-direction:column;justify-content:flex-end;overflow:visible;border:0}
+ :root:root body[data-page=player]:not(.focusMode) main #artwork{flex:1 1 0;min-height:130px;width:auto;height:auto;max-height:none;aspect-ratio:auto;margin:calc(-1*var(--head) - env(safe-area-inset-top)) -22px 0;border-radius:0;box-shadow:none;background:none;-webkit-mask:linear-gradient(#000 70%,transparent);mask:linear-gradient(#000 70%,transparent)}
+ :root:root body[data-page=player]:not(.focusMode) main #artwork:after{border:0;background:linear-gradient(#0c0d0fb0,transparent 30%)}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>:is(#expand,#coverMenu){top:calc(var(--head) + env(safe-area-inset-top) + 4px)}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>#expand{left:20px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>#coverMenu{right:20px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>:is(#switchView,#styleView){bottom:23%}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>#switchView{right:20px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>#styleView{left:20px}
+ :root:root body[data-page=player]:not(.focusMode) article>.line{margin:-26px 0 0;position:relative;z-index:1}
+ :root:root body[data-page=player]:not(.focusMode) main #song{font-size:clamp(23px,6.9vw,30px);line-height:1.16}
+ :root:root body[data-page=player]:not(.focusMode) #artist{font-size:15px}
+ :root:root body[data-page=player]:not(.focusMode) article>#controls{margin:2px 0 14px}
+ :root:root body[data-page=player]:not(.focusMode) main #controls #play{width:66px;height:66px}
+ :root:root body[data-page=player]:not(.focusMode) #quality{margin:0;padding:5px}
+ /* Home */
+ :root:root #home .hero{position:relative;display:block;padding:0;border:0;border-radius:24px;overflow:hidden;aspect-ratio:1.34;max-height:42dvh;background:#0c0d0f}
+ :root:root #home .hero img{position:absolute;inset:0;width:100%;height:100%;border-radius:0;object-fit:cover}
+ :root:root #home .hero:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 38%,#0c0d0fd9)}
+ :root:root #home .hero span{position:absolute;z-index:1;left:20px;right:92px;bottom:18px}
+ :root:root #home .hero b{font-size:23px;font-weight:430;letter-spacing:-.03em}
+ :root:root #home .hero small{font-size:14px;color:#e4e1dc}
+ :root:root #home .hero>svg{position:absolute;z-index:1;right:18px;bottom:18px;width:54px;height:54px;padding:16px;border-radius:50%;color:#211d18;background:linear-gradient(124deg,#fae5c4,#ddbb89)}
+ :root:root #home h2{font-size:21px;font-weight:430;margin:26px 0 13px}
+ :root:root #home h2:first-child{margin-top:4px}
+ :root:root #home .shortcuts{margin:14px -6px 0}
+ :root:root #home .strip{margin-inline:-20px;padding-inline:20px;scroll-padding-inline:20px;gap:14px}
+ :root:root #home .tile{flex-basis:min(42%,184px)}
+ :root:root #home .tile img{border-radius:16px;margin-bottom:9px}
+ :root:root nav{margin:14px -4px 8px;gap:2px;justify-content:space-between}
+ :root:root nav button{padding:9px clamp(7px,2.7vw,13px);font-size:clamp(12px,3.4vw,14px)}
+ /* Windows rise from the bottom, within reach of the thumb */
+ :root:root dialog:not(#car){width:100%;max-width:none;margin:auto 0 0;border-radius:28px 28px 0 0;border-width:1px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));max-height:calc(var(--visible,100dvh) - 26px - env(safe-area-inset-top))}
+}
+@media(max-width:760px) and (orientation:portrait) and (max-height:700px){
+ :root:root body[data-page=player]:not(.focusMode) main article{display:flex}
+ :root:root body[data-page=player]:not(.focusMode) main #controls #play{width:56px;height:56px}
+ :root:root body[data-page=player]:not(.focusMode) article>#controls{margin:0 0 8px}
+ :root:root body[data-page=player]:not(.focusMode) main #song{font-size:21px}
+ :root:root #track{height:30px}
+}
+dialog,#upgrade{background:linear-gradient(160deg,#212124f2,#141518f7)}
+#studio>.line{background:#1f1f22}
+@media(prefers-reduced-motion:reduce){#room i{transition:none}}
+/* The spectrum needs its whole frame: no fading, clear of the header */
+@media(max-width:760px) and (orientation:portrait){
+ :root:root body[data-page=player]:not(.focusMode) main #artwork:has(#spectrum:not([hidden])){margin:0 -4px;border-radius:20px;overflow:hidden;-webkit-mask:none;mask:none}
+ :root:root body[data-page=player]:not(.focusMode) main #artwork:has(#spectrum:not([hidden])):after{background:none}
+ :root:root body[data-page=player]:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>:is(#expand,#coverMenu){top:10px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>:is(#switchView,#styleView){bottom:10px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>:is(#expand,#styleView){left:10px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>:is(#coverMenu,#switchView){right:10px}
+ :root:root body[data-page=player]:not(.focusMode) main #artwork:has(#spectrum:not([hidden]))+.line{margin-top:14px}
+ :root:root body.focusMode main{margin:10px 0}
+ :root:root body.focusMode main article{padding:0 22px;width:100%;max-width:none}
+}
+@media(min-width:761px) and (min-height:551px) and (orientation:landscape){
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden])){margin:calc(78px + env(safe-area-inset-top)) -8px 0;border-radius:20px;-webkit-mask:none;mask:none}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden])):after{background:none}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>:is(#switchView,#styleView){bottom:12px}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>#switchView{right:12px}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>#styleView{left:12px}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>#expand{left:12px;top:10px;bottom:auto}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))+.line{margin-top:14px}
+ :root:root body.focusMode main #artwork{width:min(100%,max(210px,100dvh - 440px))}
+ :root:root body.focusMode #volume{display:none}
+}
+@media(min-width:761px) and (orientation:portrait){
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden])){left:30px;top:84px;bottom:10px;height:auto;width:calc(46% - 40px);border-radius:20px;-webkit-mask:none;mask:none}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden])):after{background:none}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>:is(#switchView,#styleView){bottom:12px}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>#switchView{right:12px}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>#styleView{left:12px}
+ :root:root body:not(.focusMode) #artwork:has(#spectrum:not([hidden]))>#expand{left:12px;top:10px;bottom:auto}
+}
+/* Phone held sideways: two small corners instead of overlapping buttons */
+@media(orientation:landscape) and (max-height:550px){
+ :root #artwork>:is(#expand,#coverMenu){width:32px;min-width:32px;height:32px;top:5px;padding:6px;font-size:10px;letter-spacing:1px}
+ :root #artwork>#expand{left:5px}:root #artwork>#coverMenu{right:5px}
+ :root:root nav button{padding:7px 9px}
+ :root:root nav{gap:2px}
+ :root:root #artwork{max-width:none}
+}
+#spectrum{object-fit:contain}
+:root:root body #artwork:has(#spectrum:not([hidden])){background:#0d0e10}
+@media(max-width:760px) and (orientation:portrait) and (max-height:620px){
+ :root:root body[data-page=player]:not(.focusMode) main #song{-webkit-line-clamp:1;font-size:19px}
+ :root:root body[data-page=player]:not(.focusMode) #artist{font-size:13px;margin-top:1px}
+ :root:root body[data-page=player]:not(.focusMode) main #controls #play{width:50px;height:50px}
+ :root:root body[data-page=player]:not(.focusMode) article>#controls{margin:0 0 5px}
+ :root:root body[data-page=player]:not(.focusMode) :is(#sound,#sleep){min-height:40px;padding-block:6px}
+ :root:root body[data-page=player]:not(.focusMode) #quality{padding:2px;font-size:11px}
+ :root:root body[data-page=player]:not(.focusMode) #artwork>:is(#switchView,#styleView){bottom:31%}
+ :root:root #track{height:26px}
+}
+@media(min-width:1360px) and (max-width:1700px) and (min-height:551px) and (orientation:landscape){
+ :root:root body:not(.focusMode):has(#next-up:not([hidden])) h1{font-size:27px;white-space:nowrap}
+ :root:root body:not(.focusMode):has(#next-up:not([hidden])) .heading{flex-wrap:nowrap;gap:12px}
+ :root:root body:not(.focusMode):has(#next-up:not([hidden])) section>.line{gap:14px}
+ :root:root body:not(.focusMode):has(#next-up:not([hidden])) .search{width:auto;flex:0 1 180px;min-width:110px}
+}

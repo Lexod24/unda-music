@@ -201,12 +201,13 @@ function drawWave(bars){
  const g=c.getContext('2d');g.fillStyle='#fff'
  bars.forEach((v,i)=>{const h=Math.max(5,v/100*62);g.beginPath();g.roundRect(i*4+.6,(64-h)/2,2.8,h,1.4);g.fill()})
  $('seek').style.setProperty('--wave','url('+c.toDataURL()+')');$('seek').classList.add('wave')
+ window.songLine?.(bars)
 }
 let waveTrack
 async function wave(){
  const t=current
  if(waveTrack===t)return
- waveTrack=t;$('seek').classList.remove('wave')
+ waveTrack=t;$('seek').classList.remove('wave');window.songLine?.(null)
  if(!t||missing(t)||!(t.file||t.id.startsWith('demo'))||window.castPlayer)return
  const alive=()=>waveTrack===t
  try{
