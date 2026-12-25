@@ -9,7 +9,7 @@ window.flushRemoval=async()=>{
  const {items,timer}=pending;pending=null;clearTimeout(timer);toast.hidden=true
  for(const {t} of items)try{
   await write(t.id,t.id.startsWith('demo')?{id:t.id,deleted:true}:undefined)
-  await write('wave_'+keyOf(t),undefined)
+  await write('wave_'+keyOf(t),undefined);await write('lyrics_'+keyOf(t),undefined)
   releaseArt(t);forget(t)
  }catch{message('O piesă nu a putut fi eliminată din stocare.')}
 }

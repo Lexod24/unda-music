@@ -5,7 +5,7 @@ const paths={
  car:'M4 16v-4l2-6h12l2 6v4M4 12h16M4 16h16v3h-3v-3M7 16v3H4',eq:'M5 3v7m0 8v3M3 14h4M12 3v1m0 8v9M10 8h4M19 3v9m0 8v1M17 16h4',star:'m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.2 1.2-6.3L3 9.600l6.300-.800Z',
  head:'M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H4ZM17 14h3v6h-3Z',level:'M4 10v4h4l5 4V6L8 10ZM17 9a4 4 0 0 1 0 6',blend:'M3 17c6 0 6-10 12-10h6M3 7c6 0 6 10 12 10h6',cast:'M3 9V5h18v14h-7M3 13a6 6 0 0 1 6 6M3 17a2 2 0 0 1 2 2',
  sort:'M4 6h16M7 12h10M10 18h4',check:'m4 12 5 5L20 6',plus:'M12 4v16M4 12h16',save:'M12 3v12m-5-5 5 5 5-5M4 20h16',theme:'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3a3 3 0 0 0 3-3c0-5-4-9-9-9Z',
- wave:'M3 12h2l2-7 4 15 4-13 2 5h4',chart:'M4 20V10m6 10V4m6 16v-7m4 7H2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 6 0 0 1 16 0',awake:'M12 4V2m0 20v-2m8-8h2M2 12h2m13-5 1.500-1.500M5.500 18.500 7 17m10 0 1.500 1.500M5.500 5.500 7 7m9 5a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',grid:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'
+ wave:'M3 12h2l2-7 4 15 4-13 2 5h4',chart:'M4 20V10m6 10V4m6 16v-7m4 7H2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 6 0 0 1 16 0',awake:'M12 4V2m0 20v-2m8-8h2M2 12h2m13-5 1.500-1.500M5.500 18.500 7 17m10 0 1.500 1.500M5.500 5.500 7 7m9 5a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h7',text:'M4 5h16v11H11l-5 4v-4H4ZM8 9h8M8 12h5',grid:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'
 }
 const icon=name=>'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 const onOff=v=>v?'Pornit':'Oprit'
@@ -37,7 +37,9 @@ const groups={
  'Ascultare':[
   ['moon','Temporizator','Oprește automat muzica','sleep temporizator noapte ora timer',leave(()=>openSleep()),()=>$('sleep').classList.contains('on')?$('sleepLabel').textContent:''],
   ['queue','Urmează','Ordinea de redare','coada ordine salvare urmatoarea reordonare m3u',()=>at('Urmează'),()=>{const n=queue.length-queue.indexOf(current)-1;return n>0?n+(n===1?' piesă':' piese'):''}],
-  ['mark','Marcaje','Salvează momente din mixuri lungi','bookmark repetare bucla a-b sectiune',()=>at('Redare','Marcaje'),()=>{const n=current&&getData('marks_'+keyOf(current))?.length;return n?String(n):''}],
+  ['mark','Marcaje','Salvează momentele preferate','bookmark repetare bucla a-b sectiune',()=>at('Redare','Marcaje'),()=>{const n=current&&getData('marks_'+keyOf(current))?.length;return n?String(n):''}],
+  ['list','Capitole','Piesele dintr-un mix, găsite automat','mix cue tracklist detectare schimbare piesa sari sectiuni',()=>show('Capitole'),()=>current&&window.chaptersOf(current).length?String(window.chaptersOf(current).length):''],
+  ['text','Versuri','Textul piesei, sincronizat cu muzica','lyrics lrc karaoke cuvinte text',()=>show('Versuri'),()=>window.lyricsReady?.()?'Disponibile':''],
   ['speed','Viteză și salturi','Viteza redării și salturi în piesă','tempo derulare inainte inapoi',()=>at('Redare','Viteză'),()=>String(cfg.speed).replace('.',',')+'×'],
   ['car','Mod auto','Comenzi mari, ecran mereu activ','masina condus',()=>openCar()],
   ['cast','Dispozitive','Boxe, căști, AirPlay, Google Cast','bluetooth televizor iesire',leave(()=>$('devices').click())]

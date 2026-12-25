@@ -565,15 +565,15 @@ function download(name,data){
 }
 function backup(){
  title('Copie locală')
- note('Include liste, favorite, marcaje, progres, setări și detalii editate. Linkurile private se reconectează separat. Păstrează copia într-un loc sigur.')
+ note('Include liste, favorite, marcaje, capitole, versuri, progres, setări și detalii editate. Linkurile private se reconectează separat. Păstrează copia într-un loc sigur.')
  const l=el('label','Include fișierele audio'),include=el('input','',l)
  include.type='checkbox';include.checked=true
- act('Descarcă backup',()=>{
-  checkpoint()
+ act('Descarcă backup',async()=>{
+  checkpoint();const words=await window.allLyrics()
   const parts=[],items=tracks.map(t=>{
    const key=keyOf(t),f=include.checked&&t.file
    if(f)parts.push(f)
-   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),stats:stat(t)}
+   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),lyrics:words.get(key),stats:stat(t)}
   })
   const lists=playlists().map(id=>({id,...getData(id)}))
   const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{}},playback:getData('playback'),settings:{...window.undaLevel.record(),studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
@@ -593,7 +593,7 @@ function backup(){
    if(unda!==1||!Array.isArray(items)||!Array.isArray(lists))throw Error()
    let pos=n
    const pending=items.map(x=>{
-    const {key,size,filename,type,date,marks,stats}=x
+    const {key,size,filename,type,date,marks,stats}=x,chapters=window.checkChapters(x.chapters),lyrics=window.checkLyrics(x.lyrics)
     if(!valid(key)||typeof x.name!=='string'||!Number.isSafeInteger(size)||size<0||pos+size>file.size-12)throw Error()
     if(marks&&(!Array.isArray(marks)||marks.some(m=>!Number.isFinite(m.at)||typeof m.name!=='string')))throw Error()
     const progress=stats&&typeof stats==='object'?Object.fromEntries(['last','plays','seconds','duration'].filter(k=>Number.isFinite(stats[k])).map(k=>[k,stats[k]])):null
@@ -602,12 +602,12 @@ function backup(){
     if(typeof x.meta?.cover==='string'&&x.meta.cover.startsWith('data:image/jpeg;base64,'))meta.cover=x.meta.cover
     const f=size?new File([file.slice(pos,pos+size)],filename,{type,lastModified:date}):undefined
     pos+=size
-    return {key,f,marks,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
+    return {key,f,marks,chapters,lyrics,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
    })
    if(pos!==file.size-12||lists.some(p=>!/^p_[a-f0-9-]{36}$/.test(p.id)||typeof p.name!=='string'||!Array.isArray(p.keys)||!p.keys.every(valid)))throw Error()
    if(playback&&(![playback.queue,playback.recent].every(v=>Array.isArray(v)&&v.every(valid))||!Number.isFinite(playback.seconds)||(playback.track&&!valid(playback.track))))throw Error()
    started=true
-   for(const {key,f,marks,stats,...data} of pending){
+   for(const {key,f,marks,chapters,lyrics,stats,...data} of pending){
     let t=findTrack(key)
     if(!t&&key.startsWith('demo'))continue
     const next=t?{...t,like:t.like||data.like,meta:t.meta||data.meta}:{...data,id:'remote:'+key,key,date:Date.now(),source:'De reconectat'}
@@ -615,6 +615,8 @@ function backup(){
     await write(next.id,next)
     if(t)Object.assign(t,next);else tracks.push(next)
     if(marks&&!getData('marks_'+key))put('marks_'+key,marks,false)
+    if(chapters&&!getData('chapters_'+key))put('chapters_'+key,chapters,false)
+    if(lyrics)await window.keepLyrics(key,lyrics)
     if(stats&&!getData('stats_'+key))put('stats_'+key,stats,false)
    }
    // Settings already chosen on this device have priority.
@@ -644,6 +646,6 @@ function backup(){
 window.metadataReady=t=>{if(t===current)window.tuneStudio?.()}
 Object.assign(views,{'Ordonare':ordering,'Redare':playTools,'Bibliotecă':library,'Urmează':lineup,'Sunet':sound,'Aspect':appearance,'Backup':backup})
 window.drawActive()
-window.studioKit={adopt,bands,reconfigure,cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
+window.studioKit={range,adopt,bands,reconfigure,cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,field,check,choice,meta,stat,finite,download,newList,squareCover}
 paint()
 })()

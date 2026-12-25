@@ -28,7 +28,7 @@ function publishTrack(t){
  if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link})
 }
 function forget(t){
- for(const kind of ['marks_','stats_']){
+ for(const kind of ['marks_','stats_','chapters_']){
  const id=kind+keyOf(t)
  delete state[id];try{localStorage.removeItem(prefix+id)}catch{}
  }
@@ -204,8 +204,14 @@ async function copyGuest(){
  else{if(!t.id.startsWith('demo')){t.link=t.id.startsWith('url:');t.id='remote:'+t.key}tracks.push(t)}
  await write(t.id,t);publishTrack(t)
  }
+ const store=()=>guest.transaction('data').objectStore('data')
+ for(const k of await request(store().getAllKeys()))if(String(k).startsWith('lyrics_')&&!await request(db.transaction('data').objectStore('data').get(k)))await write(k,await request(store().get(k)))
  }
  guest.close()
+ for(const k of Object.keys(localStorage)){
+ const id=k.match(/^unda\.v2\.guest\.((?:marks|stats|chapters)_.+)$/)?.[1],value=id&&!getData(id)&&JSON.parse(localStorage.getItem(k)).value
+ if(value)put(id,value,false)
+ }
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith('unda.v2.guest.p_'))){
  const id=k.slice('unda.v2.guest.'.length),l=JSON.parse(localStorage.getItem(k)).value
  if(l&&!state[id])put(id,l)

@@ -233,3 +233,44 @@ dialog,#upgrade{background:linear-gradient(160deg,#212124f2,#141518f7)}
  :root:root body:not(.focusMode):has(#next-up:not([hidden])) section>.line{gap:14px}
  :root:root body:not(.focusMode):has(#next-up:not([hidden])) .search{width:auto;flex:0 1 180px;min-width:110px}
 }
+/* Chapters: one quiet line under the song line */
+#chapterBar{display:flex;align-items:center;justify-content:center;gap:2px;margin:4px 0 0;min-height:36px}
+#chapterBar[hidden]{display:none}
+#chapterBar button{min-height:36px;padding:6px 10px;font-size:13px;color:var(--quiet)}
+#chapterBar button:disabled{opacity:.3}
+#chapterBar #chapName{flex:0 1 auto;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--paper);background:#ffffff10;padding-inline:16px;border-radius:18px;font-variant-numeric:tabular-nums}
+.installed article>#chapterBar{grid-column:1/-1}
+#panel .chapter{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;gap:8px;align-items:center}
+#panel .chapter button{min-height:46px;min-width:74px;font-variant-numeric:tabular-nums}
+#panel .chapter button:last-child{min-width:0;color:var(--quiet);background:none;font-size:20px}
+#panel .chapter input{max-width:none;width:100%;min-height:46px;font-size:16px}
+#panel .chapter.now button:first-child{background:var(--gold);color:#211b14}
+#panel textarea{margin:0;resize:vertical}
+#panel .danger{color:#e69e90}
+#panel button.primary{color:#211d18;background:linear-gradient(124deg,#fae5c4,#ddbb89);min-height:50px;font-size:16px}
+#panel input[type=file]{font-size:13px}
+/* Words over the cover, which steps back */
+#wordsView{position:absolute;left:14px;bottom:14px;min-height:38px;padding:8px 15px;border:1px solid #fff3;font-size:13px;font-weight:390;z-index:3}
+#artwork:has(#spectrum:not([hidden])) #wordsView{display:none}
+#artwork #cover{transition:filter .35s}
+#artwork.words #cover{filter:blur(26px) brightness(.38) saturate(1.2);transform:scale(1.15)}
+#words{position:absolute;inset:0;z-index:1;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:96px 22px 45%;outline-offset:-3px;-webkit-mask:linear-gradient(transparent 60px,#000 120px,#000 60%,transparent 82%);mask:linear-gradient(transparent 60px,#000 120px,#000 60%,transparent 82%)}
+#words[hidden]{display:none}
+#words button{display:block;width:100%;text-align:left;padding:7px 0;border-radius:8px;font-size:clamp(20px,1.6vw + 14px,27px);line-height:1.24;font-weight:470;letter-spacing:-.02em;color:#ffffff73;transition:color .25s;background:none}
+#words button.on{color:#fff}
+#words p{color:#f4f1ebe0;font-size:17px;line-height:1.6;white-space:pre-line;margin-bottom:18px}
+#panel .shift{display:grid;grid-template-columns:1fr 76px 1fr;gap:8px;align-items:center}
+#panel .shift output{text-align:center;font-size:14px}
+.wordsText{max-height:34vh;overflow:auto;border-radius:14px;background:#ffffff08;padding:8px 14px}
+#panel .wordsText button{display:block;width:100%;text-align:left;background:none;min-height:38px;padding:6px 0;font-size:15px}
+.wordsText p{white-space:pre-line}
+@media(max-width:760px) and (orientation:portrait){:root:root body[data-page=player]:not(.focusMode) #artwork>#wordsView{left:20px;bottom:23%}:root:root body[data-page=player]:not(.focusMode) #words{padding-top:130px;-webkit-mask-image:linear-gradient(transparent 100px,#000 160px,#000 62%,transparent 80%);mask-image:linear-gradient(transparent 100px,#000 160px,#000 62%,transparent 80%)}}
+@media(max-width:760px) and (orientation:portrait) and (max-height:620px){:root:root body[data-page=player]:not(.focusMode) #artwork>#wordsView{display:none}}
+@media(min-width:761px) and (min-height:551px) and (orientation:landscape){:root:root body:not(.focusMode) #artwork>#wordsView{left:78px;bottom:24%}}
+@media(min-width:761px) and (orientation:portrait){:root:root body:not(.focusMode) #artwork>#wordsView{left:84px;bottom:27%}:root:root body:not(.focusMode) #words{padding-right:90px}}
+@media(max-height:550px),(max-width:760px) and (orientation:landscape){#artwork>#wordsView{display:none}}
+:root #artwork>button{z-index:4}
+@media(max-width:760px) and (orientation:portrait){:root:root body[data-page=player]:not(.focusMode) #artwork.words>:is(#wordsView,#switchView){bottom:11%}}
+@media(min-width:761px){:root:root body:not(.focusMode) #artwork.words>:is(#wordsView,#switchView,#expand){bottom:14%}}
+@media(max-width:760px) and (orientation:portrait){:root:root body[data-page=player]:not(.focusMode) main #artwork.words{-webkit-mask:linear-gradient(#000 89%,transparent);mask:linear-gradient(#000 89%,transparent)}}
+@media(min-width:761px) and (min-height:551px) and (orientation:landscape){:root:root body:not(.focusMode) #artwork.words{-webkit-mask:linear-gradient(#000 87%,transparent);mask:linear-gradient(#000 87%,transparent)}}

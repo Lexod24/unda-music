@@ -32,6 +32,7 @@ function focus(on){
 $('expand').onclick=()=>focus(!body.classList.contains('focusMode'))
 const shortcuts={
  ' ':()=>$('play').click(),k:()=>$('play').click(),
+ '[':()=>window.stepChapter(-1),']':()=>window.stepChapter(1),
  ArrowLeft:e=>e.shiftKey?$('prev').click():jump(-10),
  ArrowRight:e=>e.shiftKey?$('next').click():jump(10),
  n:()=>$('next').click(),p:()=>$('prev').click(),

@@ -16,7 +16,7 @@ $('cover').addEventListener('load',light);light()
 // --- The song line. Ahead it is quiet; what was played keeps the shape of the music.
 const canvas=$('line'),g=canvas.getContext('2d'),seek=$('seek')
 let bars=null,width=0,height=0,swell=0,frame=0,last=0,phase=0,gold='#e7c696',asked=-1e9
-window.songLine=b=>{bars=b;ask()}
+window.songLine=b=>{bars=b;ask()};window.redrawLine=()=>ask()
 function size(){
  const d=Math.min(devicePixelRatio||1,3),w=canvas.clientWidth,h=canvas.clientHeight
  if(w===width&&h===height&&canvas.width===Math.round(w*d))return
@@ -51,6 +51,8 @@ function paint(now=0){
  g.clearRect(0,0,width,height)
  stroke(at,width-3,x=>.3*Math.min(1,(x-at)/14),'#ffffff52',1.4)
  stroke(3,at,x=>swell*(.25+.75*Math.min(1,(at-x)/14)),gold,2.3)
+ // A chapter begins where the line pauses.
+ for(const share of window.chapterShares?.()||[]){const x=3+share*(width-6);if(Math.abs(x-at)>5)g.clearRect(x-2,0,4,height)}
  g.beginPath();g.arc(at,height/2,seek.matches(':active,:focus-visible')?7:4.5,0,7);g.fillStyle='#fff6e6';g.fill()
  if(!document.hidden&&canvas.checkVisibility?.()!==false&&!calm.matches&&(playing||Math.abs(goal-swell)>.01))ask(false)
 }

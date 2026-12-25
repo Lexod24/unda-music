@@ -227,7 +227,7 @@ $('add').onclick=()=>{$('error').textContent='';$('modal').showModal()}
 $('choose').onclick=()=>$('files').click()
 function updateFolder(){if(folderHandle){$('refresh').hidden=false;$('refresh').style.display='flex';$('refresh').textContent='Actualizează • '+folderHandle.name}}
 async function importMusic(files,links='',handle){
- let items=[],bad=0,lists=[]
+ let items=[],bad=0,lists=[],beside=[]
  function parse(text){
  let title=''
  for(let s of text.split(/\r?\n/).map(x=>x.trim())){
@@ -245,10 +245,11 @@ async function importMusic(files,links='',handle){
  if(/\.m3u8?$/i.test(f.name)){const text=await f.text()
  lists.push({name:f.name.replace(/\.m3u8?$/i,''),lines:text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#'))})
  parse(lists.at(-1).lines.filter(x=>/^https:/i.test(x)).join('\n'));continue}
+ if(/\.(lrc|cue)$/i.test(f.name)){beside.push(f);continue}
  if(!/\.(mp3|wav|m4a|aac|flac|ogg|opus|webm|aiff)$/i.test(f.name)&&!f.type.startsWith('audio/'))continue
  items.push({file:f,name:f.name.replace(/\.[^.]+$/,''),source:handle?.name||'Import local',id:'file:'+ (f.webkitRelativePath||f.name)+':'+f.size+':'+f.lastModified})
  }
- if(!items.length&&!lists.length)throw Error('Alege fișiere audio sau linkuri HTTPS valide.')
+ if(!items.length&&!lists.length&&!beside.length)throw Error('Alege fișiere audio sau linkuri HTTPS valide.')
  let added=[],date=Date.now()
  for(let item of items){
  if(tracks.some(t=>t.id===item.id))continue
@@ -268,7 +269,8 @@ async function importMusic(files,links='',handle){
  $('urls').value='';$('modal').close();$('query').value='';window.resetCollection?.();tabs[0].click()
  if(a.paused&&added.length&&!getData('playback')){queue=tracks.slice();select(added[0],false)}else queue.push(...added)
  if(added.length)navigator.storage?.persist?.().catch(()=>{})
- message('Piese noi: '+added.length+(bad?' • Intrări omise: '+bad:''))
+ const matched=beside.length?await window.importBeside(beside):0;bad+=beside.length-matched
+ message('Piese noi: '+added.length+(matched?' • Versuri și capitole: '+matched:'')+(bad?' • Intrări omise: '+bad:''))
  }catch(e){$('error').textContent=e.message+' Verifică și spațiul local disponibil.';render()}
 }
 $('stream').onclick=()=>importMusic([],$('urls').value)
