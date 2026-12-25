@@ -235,10 +235,10 @@ let ticking
 function paintSleep(){
  const on=!!(timerOf.until||timerOf.end),left=timerOf.until?leftOf():0
  $('sleep').classList.toggle('on',on)
- $('sleepLabel').textContent=timerOf.until?(left<60?left+' min':Math.floor(left/60)+' h '+String(left%60).padStart(2,'0')):timerOf.end?'La final':'Somn'
+ $('sleepLabel').textContent=timerOf.until?(left<60?left+' min':Math.floor(left/60)+' h '+String(left%60).padStart(2,'0')):timerOf.end?'La final':'Timer'
  $('sleep').setAttribute('aria-label',on?'Temporizator de somn activ, '+(left?'mai sunt '+left+' minute':'la finalul piesei'):'Temporizator de somn')
  $('sleepActive').hidden=!on;$('sleepLess').hidden=$('sleepMore').hidden=!timerOf.until;$('sleepLess').disabled=left<=15
- $('sleepInfo').textContent=timerOf.until?'Muzica se oprește la '+clockOf(timerOf.until)+' · mai sunt '+left+' min':timerOf.end?'Muzica se oprește la finalul piesei':'Când să se oprească muzica?'
+ $('sleepInfo').textContent=timerOf.until?'Muzica se oprește la '+clockOf(timerOf.until)+' · mai sunt '+left+' min':timerOf.end?'Muzica se oprește la finalul piesei':'Când se oprește muzica?'
  $('sleepTrack').hidden=!!window.castPlayer
  clearInterval(ticking);if(timerOf.until)ticking=setInterval(paintSleep,5000)
 }
@@ -279,8 +279,8 @@ for(const id of ['song','artist','cover','play'])watcher.observe($(id),{childLis
 window.playExtras=()=>{
  act('Mod auto',window.openCar)
  title('Ecran și repaus')
- if(!navigator.wakeLock)return note('Acest browser nu permite blocarea repausului. Folosește o versiune recentă de Chrome, Edge, Safari sau Firefox.')
- window.studioKit.check('Ține dispozitivul treaz în timpul redării','awake',refreshAwake)
+ if(!navigator.wakeLock)return note('Acest browser nu poate menține ecranul activ. Folosește o versiune recentă de Chrome, Edge, Safari sau Firefox.')
+ window.studioKit.check('Menține ecranul activ în timpul redării','awake',refreshAwake)
  const state=el('p',awakeText());state.id='awakeState';state.setAttribute('role','status')
  note('Funcționează cât timp Unda este vizibilă. La pauză, dispozitivul poate intra din nou în repaus.')
 }
@@ -289,7 +289,7 @@ window.playExtras=()=>{
 // page is hidden, so it is requested again on return.
 let awakeLock=null,asking=false,refused=false
 const wantsAwake=()=>cfg.awake&&!document.hidden&&!a.paused&&!a.ended&&!window.castPlayer
-const awakeText=()=>awakeLock?'Repausul este blocat acum':refused&&wantsAwake()?'Sistemul a refuzat blocarea. Verifică modul de economisire a energiei.':cfg.awake?'Se activează la redare':'Oprit'
+const awakeText=()=>awakeLock?'Ecranul rămâne activ':refused&&wantsAwake()?'Sistemul nu a permis menținerea ecranului activ. Verifică modul de economisire a energiei.':cfg.awake?'Se activează la redare':'Oprit'
 async function refreshAwake(){
  if(!navigator.wakeLock||asking)return
  if(wantsAwake()&&!awakeLock){

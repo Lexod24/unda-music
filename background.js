@@ -121,13 +121,13 @@
  }
  // For the listener. A second press within half a minute leaves the effects out.
  window.repairSound=()=>{
-  if(!current||missing(current)||window.castPlayer)return message('Alege întâi o piesă.')
+  if(!current||missing(current)||window.castPlayer)return message('Selectează mai întâi o piesă.')
   const twice=performance.now()-repaired<30000;repaired=twice?-1e9:performance.now()
   for(const p of [direct,processed,spare])p.muted=false
   a.volume=1;$('vol').value=1;pending=null
-  if(twice){bypassEffects('Sunet pornit fără efecte. Verifică volumul și modul silențios al telefonului.');const at=a.currentTime;a.src=a.src;a.currentTime=at;a.play().catch(()=>message('Apasă Redă.'));return}
+  if(twice){bypassEffects('Redare fără efecte. Verifică volumul și modul silențios al telefonului.');const at=a.currentTime;a.src=a.src;a.currentTime=at;a.play().catch(()=>message('Apasă Redă.'));return}
   if(suspendedMode)restoreEffects()
-  message('Sunetul a fost repornit, cu efectele tale. Dacă tot nu se aude, verifică volumul și modul silențios, apoi apasă din nou.')
+  message('Sunetul a fost restabilit, cu efectele păstrate. Dacă problema persistă, verifică volumul și modul silențios, apoi încearcă din nou.')
   if(graph)rebuild(true);else{const at=a.currentTime;a.src=a.src;a.currentTime=at;a.play().catch(()=>message('Apasă Redă.'))}
  }
  window.watchAudioContext=ctx=>ctx.addEventListener('statechange',contextChanged)

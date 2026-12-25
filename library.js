@@ -45,11 +45,12 @@ function remember(played,seconds=a.currentTime,immediate=true){
  window.logProgress?.(current,played,seconds)
  const k=keyOf(current),old=getData('playback')?.recent||[]
  const recent=played?[k,...old.filter(x=>x!==k)].slice(0,60):old
- put('playback',{track:k,seconds,queue:(window.castPlayer?.savedQueue||queue).map(keyOf).slice(0,3000),recent},immediate)
+ put('playback',{track:k,seconds,queue:(window.castPlayer?.savedQueue||queue).map(keyOf).slice(0,3000),recent,...window.undaLevel.record()},immediate)
  if(tab===3&&played)render()
 }
 setInterval(()=>{if(window.castPlayer)remember(false,window.castPlayer.time(),false);else if(!a.paused)remember(false,a.currentTime,false)},2000)
 setInterval(()=>{if(!a.paused)send('playback')},12000)
+window.sendLevel=()=>{const p=getData('playback');if(p)put('playback',{...p,...window.undaLevel.record()})}
 function checkpoint(){if(window.castPlayer)remember(false,window.castPlayer.time());else if(!a.paused)remember(false)}
 window.addEventListener('pagehide',checkpoint)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()})
@@ -78,7 +79,7 @@ function drawTools(){
  const label=tab===0&&window.collectionLabel?.()
  if(label){
  const title=document.createElement('b');title.textContent=label;box.append(title)
- button(box,'Arată tot',()=>{window.resetCollection();render()},'accent')
+ button(box,'Toate piesele',()=>{window.resetCollection();render()},'accent')
  }
  if(window.selectionTools?.(box))return
  if(tab!==4)return
@@ -168,7 +169,7 @@ async function receive(entries){
  if(id==='playback'&&(!Array.isArray(value?.recent)||!Array.isArray(value.queue)||!Number.isFinite(value.seconds)))continue
  storeRecord(id,{changed:r.changed,value})
  if(id.startsWith('t_'))await applyTrack(id,value)
- if(id==='playback')refresh=true
+ if(id==='playback'){refresh=true;window.undaLevel.adopt(value.view)}
  }
  connected=true
  for(const [id,r] of Object.entries(state))if(r.dirty&&(!remote.has(id)||remote.get(id).changed<r.changed))send(id)
@@ -219,7 +220,7 @@ const AUTH={'auth/popup-blocked':'Browserul a blocat fereastra de conectare. Per
 const authText=e=>AUTH[e?.code]||'Conectare nereușită. Încearcă din nou.'
 async function deleteAccount(){
  if(!navigator.onLine)return statusText(AUTH['auth/network-request-failed'])
- if(!confirm('Ștergi definitiv contul Unda?\n\nSe șterg listele, favoritele și progresul din cont. Piesele adăugate cât ai fost conectat se șterg și de pe acest dispozitiv. Dacă vrei să le păstrezi, fă întâi un backup din Meniu.'))return
+ if(!confirm('Ștergi definitiv contul Unda?\n\nSe șterg listele, favoritele și progresul din cont. Piesele adăugate cât ai fost conectat se șterg și de pe acest dispozitiv. Dacă vrei să le păstrezi, creează mai întâi un backup din Meniu.'))return
  const b=$('removeAccount');b.disabled=true;statusText('Se șterge contul…');a.pause();connected=false
  try{await cloud.remove()}catch(e){b.disabled=false;connected=true;return statusText(e?.code?.startsWith('auth/')?authText(e)+' Contul nu a fost șters.':'Contul nu a fost șters complet. Verifică conexiunea și încearcă din nou.')}
  restoring=true

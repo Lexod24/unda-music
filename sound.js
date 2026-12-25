@@ -70,14 +70,25 @@ window.drawTone=()=>{
 }
 // Hold to hear the track without tone changes, at the same level.
 const hold=$('hearOriginal')
-function original(on){if(on===window.isComparing())return;hold.classList.toggle('on',on);hold.textContent=on?'Auzi sunetul original':'Ține apăsat: sunetul original';window.setCompare(on)}
+function original(on){if(on===window.isComparing())return;hold.classList.toggle('on',on);hold.textContent=on?'Se aude originalul':'Ține apăsat pentru original';window.setCompare(on)}
 hold.addEventListener('pointerdown',e=>{if(!hold.disabled){hold.setPointerCapture?.(e.pointerId);original(true)}})
 for(const n of ['pointerup','pointercancel','lostpointercapture','blur'])hold.addEventListener(n,()=>original(false))
 hold.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();original(true)}})
 hold.addEventListener('keyup',()=>original(false));hold.addEventListener('contextmenu',e=>e.preventDefault())
 dialog.addEventListener('close',()=>original(false))
+// The simple view shows six profiles. Everything else is one tap away, and what is
+// already in use is named there.
+const few=['Original','Bas cald','Voce','Rock','Pop','Căști']
+function brief(on){
+ dialog.classList.toggle('brief',on)
+ for(const b of $('modes').children)b.classList.toggle('extra',!few.includes(b.textContent))
+ $('eqAll').textContent=cfg.eq.some(Boolean)||cfg.virtualBass||cfg.crossfeed||cfg.bass||cfg.amp||cfg.tuning?'Reglaje complete · unele sunt active':'Reglaje complete'
+}
+window.wholeEqualizer=()=>brief(false)
+$('eqAll').onclick=()=>{brief(false);dialog.scrollTop=0;$('eqArea').focus?.()}
+window.addEventListener('levelchange',()=>brief(window.undaLevel.simple))
 const open=$('sound').onclick
-$('sound').onclick=()=>{drawMine();view(cfg.eq.some(Boolean));showMode();open();dialog.scrollTop=0}
+$('sound').onclick=()=>{brief(window.undaLevel.simple);drawMine();view(cfg.eq.some(Boolean));showMode();open();dialog.scrollTop=0}
 window.drawTone()
 })()
 // --- One sound per audio output. The browser names the outputs only after the user
@@ -119,7 +130,7 @@ function use(s){
 function paint(){
  $('perOutput').hidden=!possible;box.checked=state.on
  const name=window.outputName
- info.textContent=state.on?name?'Acum: '+name:'Ieșirea curentă nu are nume. Se păstrează sunetul comun.':name?'Acum: '+name+'. Unda va reține sunetul ales aici.':'Browserul va cere acces la microfon ca să arate numele ieșirilor. Unda nu înregistrează nimic.'
+ info.textContent=state.on?name?'Acum: '+name:'Ieșirea curentă nu are nume. Se păstrează sunetul comun.':name?'Acum: '+name+'. Unda va reține sunetul ales aici.':'Browserul va cere acces la microfon pentru a afișa numele ieșirilor. Unda nu înregistrează nimic.'
 }
 async function check(){
  if(!possible)return
@@ -132,7 +143,7 @@ async function check(){
    window.outputName=name
    if(state.on&&name&&name!==state.last){
     window.keepOutput();const known=state.sounds[name],before=JSON.stringify(snapshot());state.last=name
-    if(known){use(known);if(JSON.stringify(snapshot())!==before)message(name+' · '+(mode==='Manual'?'sunetul tău':mode))}
+    if(known){use(known);if(JSON.stringify(snapshot())!==before)message(name+' · '+(mode==='Manual'?'profil personalizat':mode))}
     window.keepOutput();save()
    }
   }while(again)

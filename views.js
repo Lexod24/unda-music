@@ -92,14 +92,14 @@ function home(){
   paintTrack(t,b)
   if(style==='hero')b.insertAdjacentHTML('beforeend',I.Play)
  }
- window.homeShortcuts?.(box)
+ window.homeHint?.(box);window.homeShortcuts?.(box)
  if(current){heading('Continuă să asculți');card(box,current,queue,'hero')}
  const recent=resolveKeys(getData('playback')?.recent)
  const liked=tracks.filter(t=>t.like)
  for(const [title,items] of [[recent.length?'Recente':'Din bibliotecă',recent.length?recent:tracks],['Favorite',liked]]){
   heading(title)
   const strip=document.createElement('div');strip.className='strip';box.append(strip)
-  if(!items.length)button(strip,title==='Favorite'?'Alege piese cu ♡ din bibliotecă':'Adaugă muzică',()=>title==='Favorite'?go('library'):$('add').click())
+  if(!items.length)button(strip,title==='Favorite'?'Marchează cu ♡ piesele preferate':'Adaugă muzică',()=>title==='Favorite'?go('library'):$('add').click())
   for(const t of items.slice(0,12))card(strip,t,items,'tile')
  }
 }
@@ -110,7 +110,7 @@ window.trackMenu=(t,pick,remove)=>{
  const panel=$('actions'),box=$('commands')
  $('trackName').textContent=pick.querySelector('b').textContent
  box.replaceChildren()
- const add=(text,action)=>{
+ const extra=[],add=(text,action)=>{
   const b=button(box,text,()=>{panel.close();action()})
   b.ariaLabel=text;return b
  }
@@ -127,11 +127,15 @@ window.trackMenu=(t,pick,remove)=>{
   add('Redă la urmă',()=>enqueue(false))
  }
  add('Adaugă în playlist',()=>editList(t))
- add('Informații audio',()=>window.audioDetails(t))
- add('Detalii și copertă',()=>window.editTags(t))
- add(t.like?'Scoate din favorite':'Adaugă la favorite',()=>favorite(t))
- if(!window.castPlayer)add(tab===4&&activeList()?'Scoate din playlist':'Elimină din bibliotecă',remove).className='danger'
+ extra.push(add('Informații audio',()=>window.audioDetails(t)),add('Detalii și copertă',()=>window.editTags(t)))
+ add(t.like?'Elimină din favorite':'Adaugă la favorite',()=>favorite(t))
+ if(!window.castPlayer)add(tab===4&&activeList()?'Elimină din playlist':'Elimină din bibliotecă',remove).className='danger'
+ if(window.undaLevel.simple){
+  for(const b of extra)b.hidden=true
+  const more=button(box,'Mai multe',()=>{more.remove();for(const b of extra)b.hidden=false;extra[0].focus()});extra[0].before(more)
+ }
  panel.showModal()
 }
+window.addEventListener('levelchange',home)
 go(page);home()
 })()

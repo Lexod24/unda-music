@@ -134,9 +134,9 @@ function verdict(t){
  const q=known.get(t),info=albumInfo.get(t)||{},lines=[]
  if(!q)return null
  const lossless=info.lossless||t.id.startsWith('demo'),limit=q.cutoff<20500?q.cutoff:0
- if(lossless&&limit&&limit<20000)lines.push(['Atenție','Fișier fără pierderi, dar înaltele se opresc brusc la '+khz(limit)+'. Poate proveni dintr-un MP3.'])
+ if(lossless&&limit&&limit<20000)lines.push(['Atenție','Fișier fără pierderi, dar frecvențele înalte lipsesc peste '+khz(limit)+'. Poate proveni dintr-un MP3.'])
  else if(lossless)lines.push(['Sursă','Fără pierderi, bandă completă'])
- else lines.push(['Sursă',limit?limit<17500?'Comprimat puternic, înalte tăiate la '+khz(limit):'Comprimat bine, conținut până la '+khz(limit):'Comprimat, bandă completă'])
+ else lines.push(['Sursă',limit?limit<17500?'Comprimat puternic, frecvențe limitate la '+khz(limit):'Comprimat bine, conținut până la '+khz(limit):'Comprimat, bandă completă'])
  if(Number.isFinite(q.lufs)){
   const range=q.peak-q.lufs
   lines.push(['Nivel',db1(q.lufs)+' LUFS'],['Dinamică',range.toFixed(1).replace('.',',')+' dB · '+(range>=14?'foarte bună':range>=10?'bună':range>=8?'redusă':'foarte comprimată la masterizare')])
@@ -162,19 +162,19 @@ views['Calitate']=()=>{
  else{note('Se analizează…');analyse(t).then(()=>{if(t===current&&dialogPage()==='Calitate'){window.applyLevels?.(true);show('Calitate')}})}
  const processing=a===processed&&graph&&!window.castPlayer&&!window.airRouting
  if(processing){const p=el('p',limiterText());p.id='limiterState'}
- window.studioKit.check('Reface înaltele tăiate','restore',()=>window.refreshSound?.())
- note('Acționează numai când analiza găsește înalte tăiate sub 17,5 kHz. Armonicele sunt recreate discret din banda existentă. Detaliul pierdut la comprimare nu poate fi recuperat exact.')
+ window.studioKit.check('Reconstruiește frecvențele înalte','restore',()=>window.refreshSound?.())
+ note('Acționează numai când analiza detectează o limită sub 17,5 kHz. Armonicele sunt recreate discret din banda existentă. Detaliul pierdut la comprimare nu poate fi recuperat exact.')
  if(processing){
   title('Ascultă diferența')
-  const b=act('Fără efecte',()=>{setCompare(!comparing);b.textContent=comparing?'Cu efecte':'Fără efecte';state.textContent=comparing?'Auzi: piesa fără efecte':'Auzi: piesa cu efecte'})
-  const state=el('p','Auzi: piesa cu efecte');state.setAttribute('role','status')
-  note('Nivelul este egalat aproximativ. O variantă mai tare pare aproape mereu mai bună, chiar când nu este.')
+  const b=act('Fără efecte',()=>{setCompare(!comparing);b.textContent=comparing?'Cu efecte':'Fără efecte';state.textContent=comparing?'Se aude: fără efecte':'Se aude: cu efecte'})
+  const state=el('p','Se aude: cu efecte');state.setAttribute('role','status')
+  note('Nivelul este egalat aproximativ. O variantă cu volum mai mare pare adesea mai bună.')
  }
- title('Acordaj pentru căști')
+ title('Calibrare pentru căști')
  choice('Activ',['Fără',...cfg.tunings.map(x=>x.name)],cfg.tuning||'Fără',v=>{cfg.tuning=v==='Fără'?'':v;persist();window.refreshSound?.(true)})
- note('Șase comparații oarbe, la același volum, găsesc echilibrul de bas și înalte care îți place. Fă un acordaj pentru fiecare pereche de căști sau boxă.')
- act('Începe acordajul',startTest)
- cfg.tunings.forEach(x=>{const row=el('div','',panel,'qrow');el('span',x.name+' · bas '+db1(x.bass)+' · înalte '+db1(x.treble)+' dB',row);act('×',()=>{cfg.tunings=cfg.tunings.filter(y=>y!==x);if(cfg.tuning===x.name)cfg.tuning='';persist();window.refreshSound?.();show('Calitate')},row).ariaLabel='Șterge acordajul'})
+ note('Șase comparații oarbe, la același volum, stabilesc echilibrul preferat dintre bas și înalte. Creează o calibrare pentru fiecare pereche de căști sau boxă.')
+ act('Începe calibrarea',startTest)
+ cfg.tunings.forEach(x=>{const row=el('div','',panel,'qrow');el('span',x.name+' · bas '+db1(x.bass)+' · înalte '+db1(x.treble)+' dB',row);act('×',()=>{cfg.tunings=cfg.tunings.filter(y=>y!==x);if(cfg.tuning===x.name)cfg.tuning='';persist();window.refreshSound?.();show('Calitate')},row).ariaLabel='Șterge calibrarea'})
 }
 pages.splice(pages.indexOf('Sunet')+1,0,'Calitate')
 
@@ -182,16 +182,16 @@ pages.splice(pages.indexOf('Sunet')+1,0,'Calitate')
 let test=null
 window.tuningNow=()=>test?{bass:test.bass,treble:test.treble,reserve:3}:cfg.tunings.find(x=>x.name===cfg.tuning)||null
 function startTest(){
- if(!local(current)||window.castPlayer||window.airRouting)return notify('Pornește întâi o piesă importată, pe acest dispozitiv.')
+ if(!local(current)||window.castPlayer||window.airRouting)return notify('Pornește mai întâi o piesă importată, pe acest dispozitiv.')
  test={step:0,mid:{bass:1.5,treble:0},span:2.4,bass:1.5,treble:0}
  window.refreshSound?.(true);if(a.paused)resume();ask()
 }
 function ask(){
  const kind=test.step<3?'bass':'treble',swap=Math.random()<.5,mid=test.mid[kind]
  const values=[mid-test.span,mid+test.span];if(swap)values.reverse()
- const hear=i=>{test[kind]=values[i];window.refreshSound?.();heard.textContent='Auzi varianta '+(i?'B':'A');[A,B].forEach((b,j)=>b.classList.toggle('on',i===j))}
+ const hear=i=>{test[kind]=values[i];window.refreshSound?.();heard.textContent='Se aude varianta '+(i?'B':'A');[A,B].forEach((b,j)=>b.classList.toggle('on',i===j))}
  panel.replaceChildren();title('Comparația '+(test.step+1)+' din 6 · '+(kind==='bass'?'bas':'înalte'))
- note('Comută de câte ori vrei, apoi alege varianta pe care ai asculta-o mai mult timp.')
+ note('Compară variantele, apoi alege-o pe cea preferată.')
  const pair=el('div','',panel,'qrow'),A=act('Ascultă A',()=>hear(0),pair),B=act('Ascultă B',()=>hear(1),pair)
  const heard=el('p','');heard.setAttribute('role','status')
  const answer=v=>{
@@ -200,14 +200,14 @@ function ask(){
   if(test.step===3)test.span=2.4
   test.step<6?ask():finishTest()
  }
- const row=el('div','',panel,'qrow');act('Aleg A',()=>answer(0),row);act('La fel',()=>answer(null),row);act('Aleg B',()=>answer(1),row)
- act('Renunță',()=>show('Calitate'));hear(0)
+ const row=el('div','',panel,'qrow');act('Prefer A',()=>answer(0),row);act('Nicio diferență',()=>answer(null),row);act('Prefer B',()=>answer(1),row)
+ act('Anulează',()=>show('Calitate'));hear(0)
 }
 function finishTest(){
  const round=v=>Math.round(v*2)/2,result={bass:round(test.mid.bass),treble:round(test.mid.treble)}
- panel.replaceChildren();title('Acordaj gata');note('Bas '+db1(result.bass)+' dB · Înalte '+db1(result.treble)+' dB')
+ panel.replaceChildren();title('Calibrare finalizată');note('Bas '+db1(result.bass)+' dB · Înalte '+db1(result.treble)+' dB')
  const name=field('Nume','Căștile mele')
  act('Salvează',()=>{const n=name.value.trim();if(!n||n==='Fără')return;cfg.tunings=cfg.tunings.filter(x=>x.name!==n).concat({name:n,...result});cfg.tuning=n;persist();test=null;window.refreshSound?.(true);show('Calitate')})
- act('Renunță',()=>show('Calitate'))
+ act('Anulează',()=>show('Calitate'))
 }
 })()

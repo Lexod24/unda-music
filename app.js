@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id),ms=navigator.mediaSession
 let a=$('audio')
-document.querySelectorAll('[data-i]').forEach(e=>e.tagName==='I'?e.outerHTML=I[e.dataset.i]:e.innerHTML=I[e.dataset.i])
+const drawIcons=()=>document.querySelectorAll('[data-i]:empty').forEach(e=>e.tagName==='I'?e.outerHTML=I[e.dataset.i]:e.innerHTML=I[e.dataset.i])
+drawIcons()
+// Windows further down the page are not read yet.
+document.addEventListener('DOMContentLoaded',drawIcons)
 let tracks=[],queue=[],current,tab=0,blob,db,folderHandle,installEvent
 const demos=['Ultima lumină','Maree','Flori de mai','Dune'].map((name,i)=>({id:'demo'+i,name,src:i+'.flac',art:i,source:'Unda • Demo',duration:24}))
 const fmt=n=>isFinite(n)?(n>=3600?Math.floor(n/3600)+':'+String(Math.floor(n/60)%60).padStart(2,'0'):Math.floor(n/60))+':'+String(Math.floor(n%60)).padStart(2,'0'):'–:––'
@@ -72,7 +75,7 @@ function render(){
  $('like').classList.toggle('liked',!!current?.like)
  drawTools();const list=visible()
  scanTags()
- $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Apasă pe inimă pentru a salva o piesă.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Nu urmează nicio piesă.')+'</p>'
+ $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Marchează cu ♡ piesele preferate.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Nu urmează nicio piesă.')+'</p>'
  // Rows are added in pages. The page count survives a refresh of the same view.
  const view=[tab,chosen,$('query').value,window.collectionLabel?.()].join('|')
  if(view!==shownView){shownView=view;shownRows=PAGE}
@@ -427,7 +430,7 @@ function showMode(){
  window.drawTone?.()
  const external=current&&!current.file&&!current.id.startsWith('demo')
  $('profile').textContent=external?'Original':mode
- $('advice').textContent=external?'Link extern • Redare directă. Reglajele se aplică pieselor importate.':mode==='Original'?'Sunetul original. Alege un profil: volumul rămâne egal, ca să auzi numai diferența de ton.':'Volumul este egalat automat. Ține apăsat butonul de comparație ca să auzi diferența.'
+ $('advice').textContent=external?'Link extern • Redare directă. Reglajele se aplică pieselor importate.':mode==='Original'?'Sunet original. La schimbarea profilului, volumul rămâne constant, pentru o comparație corectă.':'Volumul se egalizează automat. Ține apăsat pentru comparația cu originalul.'
  ;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)))
  ;[...$('bands').children].forEach((label,i)=>{
  const v=tone[i]

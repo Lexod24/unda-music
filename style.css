@@ -521,11 +521,11 @@ dialog[open]::backdrop{animation:fadeIn .2s}
 @keyframes fadeIn{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){dialog[open]:not(#car),dialog[open]::backdrop,.pointed{animation:none}}
 button#quality{display:block;width:100%;color:var(--muted);font-weight:360;padding:7px 8px;border-radius:10px;overflow-wrap:anywhere}
-#quick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
+#quick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin-top:8px}
 #quick button,.shortcuts button{flex-direction:column;gap:4px;min-height:54px;padding:6px 2px;font-size:12px;color:#bdbab5;border-radius:12px}
 #quick button:hover{color:var(--gold)}
 #quick svg,.shortcuts svg{color:var(--gold)}
-#home .shortcuts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin:2px -6px 4px}
+#home .shortcuts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin:2px -6px 4px}
 #home .shortcuts button{padding-inline:0;font-size:clamp(10.5px,2.95vw,12px);justify-content:center;text-align:center}
 #home .shortcuts span{flex:none}
 @media(min-width:761px){#artwork{width:min(100%,max(210px,100svh - var(--head) - var(--gap) - 402px))}}
@@ -580,3 +580,34 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 @media(max-width:760px) and (orientation:portrait){body[data-page=player] #styleView{left:10px;bottom:10px;padding:7px 12px}}
 @media(max-height:550px) and (orientation:landscape){.installed #styleView{left:4px;bottom:4px;min-height:29px;font-size:11px;padding:4px 8px}}
 @media(max-height:650px),(max-height:740px) and (max-width:550px){.installed body:not([data-page=player]) #styleView,.installed body[data-page=player] article:not(:has(#quick)) #styleView{display:none}}
+/* Simple view: fewer things on screen. Nothing here switches a function off. */
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:#ffffff09}
+#panel .levels button{min-height:46px;background:none;border-radius:12px;font-size:16px;justify-content:center;color:var(--muted)}
+#panel .levels button[aria-pressed=true]{background:var(--gold);color:#211b14}
+#panel .levelInfo{margin:8px 2px 14px;font-size:13px}
+#panel #menuAll{justify-content:center;margin-top:10px;min-height:50px;color:var(--gold)}
+[data-level=simple] :is(#quality,#styleView),[data-level=simple] nav button:is(:nth-child(3),:nth-child(4)):not(.on),#quick:empty,#activeNow:empty,[data-level=full] #activeNow{display:none!important}
+#activeNow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+#activeNow button{min-height:36px;padding:6px 13px;border-radius:18px;font-size:13px;color:var(--gold);border:1px solid #dbb58370}
+.installed article>#activeNow{grid-column:1/-1}
+#eqAll{display:none}
+#settings.brief>*:not(.line,#hearOriginal,#advice,#modes,#mine:not(:empty),#amountRow,#eqAll){display:none!important}
+#settings.brief #eqAll{display:block;width:100%;min-height:48px;margin-top:14px;color:var(--gold);background:#ffffff14;border-radius:12px;font-size:14px}
+#settings.brief #modes{grid-template-columns:repeat(2,1fr);gap:9px}
+#settings.brief #modes button{min-height:58px;font-size:16px}
+#settings.brief #modes .extra:not([aria-pressed=true]){display:none}
+#panel .bigChoices{display:grid;gap:8px;margin-bottom:14px}
+#panel .bigChoices button{min-height:56px;font-size:16px}
+#panel .bigChoices [aria-pressed=true]{color:var(--gold);background:#d6b58414;box-shadow:inset 0 0 0 1px #dbb58370}
+.pickList{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px}
+#panel .pickList button{display:flex;gap:9px;justify-content:flex-start;text-align:left;min-height:50px;padding:8px 11px}
+.pickList span{flex:1;min-width:0}.pickList em{font-style:normal;color:var(--gold)}
+#panel .pickList [aria-pressed=true]{color:var(--gold);background:#d6b58414;box-shadow:inset 0 0 0 1px #dbb58370}
+.levelHint{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 16px;margin:2px 0 14px;border:1px solid var(--hair);border-radius:18px;background:#ffffff08}
+.levelHint p{flex:1 1 100%;margin:0 0 4px;font-size:14px;line-height:1.45}
+.levelHint button{flex:1;justify-content:center;min-height:44px;background:#ffffff0c;border-radius:12px;font-size:14px}
+.levelHint .accent{color:var(--gold)}
+/* On a phone held sideways this button is the only way to the menu. */
+@media(orientation:portrait),(min-width:761px) and (min-height:551px){[data-level=simple] #coverMenu{display:none!important}}
+.levels{margin-bottom:8px}
+@media(max-height:700px){#activeNow{margin-top:4px}#activeNow button{min-height:30px;padding:3px 12px}}
