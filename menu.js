@@ -65,8 +65,9 @@ const groups={
   ['eq','Egalizator','Mai mult bas, voci mai clare sau un profil gata făcut','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
   ['level','Restabilește sunetul','Dacă nu se aude, repornește sunetul fără să pierzi setările','sunet mut repara volum silentios',leave(()=>window.repairSound())],
   ['star','Calitatea piesei','Afli cât de bun este fișierul și asculți diferența','lufs flac mp3 inalte bitrate',()=>at('Calitate','Calitatea piesei',k=>without(k,'Calibrare pentru căști'))],
-  ['head','Calibrare pentru căști','Alegi de șase ori ce sună mai bine, iar Unda reține','casti boxa personalizat test',()=>at('Calitate','Calibrare pentru căști',k=>part(k,'Calibrare pentru căști')),()=>cfg.tuning],
+  ['head','Calibrare pentru căști','Un test scurt, apoi Unda reține sunetul potrivit ție','casti boxa personalizat test',()=>at('Calitate','Calibrare pentru căști',k=>part(k,'Calibrare pentru căști')),()=>cfg.tuning],
   ['level','Volum uniform','Toate piesele se aud la fel de tare','uniformizare replaygain normalizare',()=>at('Sunet','Volum uniform',k=>part(k,'Uniformizare automată')),()=>onOff(cfg.auto)],
+  ['level','Loudness','Bas și înalte clare și când asculți încet','sunet plin volum mic incet noapte discret bas inalte slab',()=>show('Loudness'),()=>cfg.full?'Pornit':''],
   ['cast','Profil pentru fiecare ieșire','Un sunet pentru căști, altul pentru boxe sau mașină','dispozitiv bluetooth automat difuzor casti',leave(()=>{$('sound').click();window.wholeEqualizer();$('perOutput').hidden?message('Browserul de pe acest dispozitiv nu indică ieșirea audio. Alege profilul manual.'):window.onlyIn($('settings'),$('perOutput'))})],
   ['wave','Sunet avansat','Balans, stereo, amplificare și traseul sunetului','preamplificare profil',()=>at('Sunet','Sunet avansat')],
   ['blend','Tranziții','O piesă se leagă lin de următoarea, fără pauză','crossfade gapless pornire lina',()=>at('Sunet','Tranziții',k=>part(k,'Tranziții locale')),()=>cfg.overlap?cfg.overlap+' s':'']
@@ -107,7 +108,7 @@ const all=Object.values(groups).flat(),level=window.undaLevel,item=name=>all.fin
 // What people want to do, each with a few functions. The last list holds the finer settings.
 const kinds=[
  ['spark','Ascultă','Mixuri, muzică nouă, oprire automată',['Mixul meu','Caută melodii','Urmează','Piese asemănătoare','Temporizator','Mod auto']],
- ['eq','Sunet mai bun','Bas, voci clare, volum egal',['Egalizator','Sunet inteligent','Volum uniform','Tranziții','Restabilește sunetul'],['Calibrare pentru căști','Profil pentru fiecare ieșire','Calitatea piesei','Sunet avansat']],
+ ['eq','Sunet mai bun','Bas, voci clare, volum egal',['Egalizator','Sunet inteligent','Loudness','Volum uniform','Tranziții','Restabilește sunetul'],['Calibrare pentru căști','Profil pentru fiecare ieșire','Calitatea piesei','Sunet avansat']],
  ['text','Piesa curentă','Versuri, capitole, viteză',['Versuri','Capitole','Marcaje','Viteză și salturi']],
  ['plus','Muzica mea','Adaugă, foldere, copie de siguranță',['Adaugă muzică','Muzică din cloud','Foldere','Sortare și filtre','Selectează mai multe','Backup']],
  ['check','Ordine în bibliotecă','Duplicate, coperți, titluri',['Duplicate','Coperți lipsă','Detalii lipsă','Editează piesele','Golește biblioteca']],

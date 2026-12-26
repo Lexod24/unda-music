@@ -610,5 +610,6 @@ button#quality{display:block;width:100%;color:var(--muted);font-weight:360;paddi
 .levelHint .accent{color:var(--gold)}
 /* On a phone held sideways this button is the only way to the menu. */
 @media(orientation:portrait),(min-width:761px) and (min-height:551px){[data-level=simple] #coverMenu{display:none!important}}
-.levels{margin-bottom:8px}
+.levels{margin-bottom:8px}.levels:has(>:nth-child(3)){grid-template-columns:repeat(3,1fr)}
+#panel .switchRow{font-size:16px;min-height:54px}#panel .switchRow input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--gold)}
 @media(max-height:700px){#activeNow{margin-top:4px}#activeNow button{min-height:30px;padding:3px 12px}}

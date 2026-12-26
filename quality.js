@@ -62,12 +62,28 @@ window.forgetQuality=t=>{known.delete(t);window.forgetSound?.(t);tagCache('readw
 
 // --- One fixed gain per track. Dynamics stay as mastered. Quiet tracks are
 // raised only as far as their own peaks allow.
+const fixed=(lufs,peak)=>{const wanted=TARGET-lufs;return wanted<=0?Math.max(-14,wanted):Math.max(0,Math.min(wanted,9,CEILING-peak))}
+// An album played in order keeps the differences between its songs, as it was mastered:
+// one level for all of them, once all were measured.
+const albumKey=t=>{const m=t&&fileOf(t)?meta(t):null;return m?.album?(m.album+'|'+(m.folder&&m.folder!==t.source?m.folder:m.artist||'')).toLowerCase():''}
+let album={}
+function albumOf(t){
+ const key=albumKey(t),i=key?queue.indexOf(t):-1
+ if(i<0||albumKey(queue[i-1])!==key&&albumKey(queue[i+1])!==key)return null
+ if(album.key!==key||album.count!==tracks.length||performance.now()-album.at>5000)album={key,count:tracks.length,at:performance.now(),songs:tracks.filter(x=>albumKey(x)===key)}
+ return album.songs.length>1&&album.songs.length<=40?album.songs:null
+}
+function albumLevel(t){
+ const songs=albumOf(t);if(!songs||!songs.every(x=>known.has(x)))return null
+ const good=songs.map(x=>[known.get(x),meta(x).duration||200]).filter(([q])=>Number.isFinite(q?.lufs)&&Number.isFinite(q.peak));if(!good.length)return null
+ return fixed(10*Math.log10(good.reduce((s,[q,d])=>s+d*10**(q.lufs/10),0)/good.reduce((s,[,d])=>s+d,0)),Math.max(...good.map(([q])=>q.peak)))
+}
 window.levelOf=t=>{
  if(!cfg.auto||!fileOf(t))return 0
+ const whole=albumLevel(t);if(whole!==null)return whole
  const q=known.get(t)
  if(Number.isFinite(q?.lufs)&&Number.isFinite(q.peak)){
-  const wanted=TARGET-q.lufs
-  return wanted<=0?Math.max(-14,wanted):Math.max(0,Math.min(wanted,9,CEILING-q.peak))
+  return fixed(q.lufs,q.peak)
  }
  // ReplayGain 2 aims at -18 LUFS. The peak is unknown here, so never raise.
  const tag=albumInfo.get(t)?.gain
@@ -123,7 +139,9 @@ async function follow(){
  window.applyLevels?.(fresh)
  if(dialogPage()==='Calitate')show('Calitate')
  const next=queue.slice(queue.indexOf(t)+1).find(x=>!missing(x))
- if(fileOf(next)&&!document.hidden)analyse(next)
+ if(fileOf(next)&&!document.hidden)await analyse(next)
+ for(const x of albumOf(t)||[]){if(document.hidden||t!==current||a.paused)return;if(!known.has(x))await analyse(x)}
+ if(t===current&&albumLevel(t)!==null)window.applyLevels?.(true)
 }
 window.followNow=()=>follow()
 const dialogPage=()=>$('studio').open&&$('studioTabs').querySelector('.on')?.textContent
@@ -141,7 +159,7 @@ function verdict(t){
   const range=q.peak-q.lufs
   lines.push(['Nivel',db1(q.lufs)+' LUFS'],['Dinamică',range.toFixed(1).replace('.',',')+' dB · '+(range>=14?'foarte bună':range>=10?'bună':range>=8?'redusă':'foarte comprimată la masterizare')])
   lines.push(['Vârf real',db1(q.peak)+' dBTP'+(q.peak>0?' · depășește limita digitală':'')])
-  if(fileOf(t))lines.push(['Ajustare volum',cfg.auto?db1(levelOf(t))+' dB, fix pe toată piesa':'oprită'])
+  if(fileOf(t))lines.push(['Ajustare volum',cfg.auto?db1(levelOf(t))+(albumLevel(t)!==null?' dB, la fel pe tot albumul':' dB, fix pe toată piesa'):'oprită'])
  }
  return lines
 }
@@ -172,42 +190,61 @@ views['Calitate']=()=>{
  }
  title('Calibrare pentru căști')
  choice('Activ',['Fără',...cfg.tunings.map(x=>x.name)],cfg.tuning||'Fără',v=>{cfg.tuning=v==='Fără'?'':v;persist();window.refreshSound?.(true)})
- note('Șase comparații oarbe, la același volum, stabilesc echilibrul preferat dintre bas și înalte. Creează o calibrare pentru fiecare pereche de căști sau boxă.')
+ note('Un test de aproximativ două minute, la același volum. Alegi de fiecare dată varianta care îți place, iar Unda reține sunetul potrivit pentru aceste căști sau boxe.')
  act('Începe calibrarea',startTest)
- cfg.tunings.forEach(x=>{const row=el('div','',panel,'qrow markRow');el('span',x.name+' · bas '+db1(x.bass)+' · înalte '+db1(x.treble)+' dB',row);act('×',()=>{cfg.tunings=cfg.tunings.filter(y=>y!==x);if(cfg.tuning===x.name)cfg.tuning='';persist();window.refreshSound?.();show('Calitate')},row).ariaLabel='Șterge calibrarea'})
+ cfg.tunings.forEach(x=>{const row=el('div','',panel,'qrow markRow');el('span',x.name+' · '+summary(x),row);act('×',()=>{cfg.tunings=cfg.tunings.filter(y=>y!==x);if(cfg.tuning===x.name)cfg.tuning='';persist();window.refreshSound?.();show('Calitate')},row).ariaLabel='Șterge calibrarea'})
 }
 pages.splice(pages.indexOf('Sunet')+1,0,'Calitate')
 
-// --- Blind A/B tuning: bass first, then treble. Each answer halves the step.
+// --- Blind A/B tuning, one part of the sound at a time. Each answer halves the step. The
+// two variants are equally loud, and which one is A changes by chance.
+const ZONES=[
+ {key:'bass',name:'Bas',steps:3,start:1.5,span:3,ask:'În care variantă îți place mai mult basul?'},
+ {key:'warm',name:'Căldură',steps:2,start:0,span:2.8,ask:'Care variantă sună mai natural, nici subțire, nici înfundat?'},
+ {key:'voice',name:'Voce',steps:3,start:0,span:3.2,ask:'În care variantă vocile sunt clare, fără să fie stridente?'},
+ {key:'air',name:'Înalte',steps:2,start:0,span:3.6,ask:'În care variantă cinelele și detaliile fine sunt mai plăcute?'},
+ {key:'balance',name:'Echilibru',steps:2,start:0,span:2,ask:'În care variantă vocea se aude mai în centru?'}]
+const PLAN=ZONES.flatMap(z=>Array.from({length:z.steps},(_,i)=>({...z,span:z.span/2**i,first:!i,last:i===z.steps-1}))),NONE={bass:0,treble:0,warm:0,voice:0,air:0,balance:0}
+const summary=x=>[['bas',x.bass],['căldură',x.warm],['voce',x.voice],['înalte',x.air||x.treble]].filter(([,v])=>v).map(([n,v])=>n+' '+db1(v)+' dB').concat(x.balance?['echilibru spre '+(x.balance>0?'dreapta':'stânga')+' '+db1(Math.abs(x.balance)).slice(1)+' dB']:[]).join(' · ')||'fără modificări'
 let test=null
-window.tuningNow=()=>test?{bass:test.bass,treble:test.treble,reserve:3}:cfg.tunings.find(x=>x.name===cfg.tuning)||null
+window.tuningNow=()=>test?{...test.plain?NONE:test.set,reserve:3}:cfg.tunings.find(x=>x.name===cfg.tuning)||null
 function startTest(){
  if(!local(current)||window.castPlayer||window.airRouting)return notify('Pornește mai întâi o piesă importată, pe acest dispozitiv.')
- test={step:0,mid:{bass:1.5,treble:0},span:2.4,bass:1.5,treble:0}
+ test={step:0,set:{...NONE},mid:Object.fromEntries(ZONES.map(z=>[z.key,z.start])),heard:{},past:[]}
  window.refreshSound?.(true);if(a.paused)resume();ask()
 }
+// A window drawn again starts from its question, for the keyboard and the screen reader.
+const begin=name=>{panel.replaceChildren();panel.classList.remove('solo');const h=el('h3',name);h.tabIndex=-1;h.focus({preventScroll:true});$('studioHeading').textContent='Calibrare pentru căști'}
 function ask(){
- const kind=test.step<3?'bass':'treble',swap=Math.random()<.5,mid=test.mid[kind]
- const values=[mid-test.span,mid+test.span];if(swap)values.reverse()
- const hear=i=>{test[kind]=values[i];window.refreshSound?.();heard.textContent='Se aude varianta '+(i?'B':'A');[A,B].forEach((b,j)=>b.classList.toggle('on',i===j))}
- panel.replaceChildren();title('Comparația '+(test.step+1)+' din 6 · '+(kind==='bass'?'bas':'înalte'))
- note('Compară variantele, apoi alege-o pe cea preferată.')
+ const {key,name,span,ask:question}=PLAN[test.step],swap=Math.random()<.5,mid=test.mid[key]
+ const values=[mid-span,mid+span];if(swap)values.reverse()
+ const hear=i=>{test.set[key]=values[i];window.refreshSound?.();heard.textContent='Se aude varianta '+(i?'B':'A');[A,B].forEach((b,j)=>{b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',String(i===j))})}
+ begin(name+' · '+(test.step+1)+' din '+PLAN.length)
+ const bar=el('progress','',panel,'testBar');bar.max=PLAN.length;bar.value=test.step;bar.ariaLabel='Progresul testului'
+ note(question)
  const pair=el('div','',panel,'qrow'),A=act('Ascultă A',()=>hear(0),pair),B=act('Ascultă B',()=>hear(1),pair)
  const heard=el('p','');heard.setAttribute('role','status')
  const answer=v=>{
-  if(v!=null)test.mid[kind]=(mid+values[v])/2
-  test[kind]=test.mid[kind];test.span/=2;test.step++
-  if(test.step===3)test.span=2.4
-  test.step<6?ask():finishTest()
+  test.past.push(JSON.stringify([test.set,test.mid,test.heard]))
+  if(v!=null){test.mid[key]=(mid+values[v])/2;test.heard[key]=true}
+  // Where no difference was ever heard, nothing is changed.
+  if(PLAN[test.step].last&&!test.heard[key])test.mid[key]=0
+  test.set[key]=test.mid[key];test.step++
+  test.step<PLAN.length?ask():finishTest()
  }
  const row=el('div','',panel,'qrow');act('Prefer A',()=>answer(0),row);act('Nicio diferență',()=>answer(null),row);act('Prefer B',()=>answer(1),row)
- act('Anulează',()=>show('Calitate'));hear(0)
+ const end=el('div','',panel,'qrow');if(test.step)act('Înapoi',back,end);act('Renunță',()=>show('Calitate'),end);hear(0)
 }
+function back(){[test.set,test.mid,test.heard]=JSON.parse(test.past.pop());test.step--;test.plain=false;ask()}
 function finishTest(){
- const round=v=>Math.round(v*2)/2,result={bass:round(test.mid.bass),treble:round(test.mid.treble)}
- panel.replaceChildren();title('Calibrare finalizată');note('Bas '+db1(result.bass)+' dB · Înalte '+db1(result.treble)+' dB')
- const name=field('Nume','Căștile mele')
- act('Salvează',()=>{const n=name.value.trim();if(!n||n==='Fără')return;cfg.tunings=cfg.tunings.filter(x=>x.name!==n).concat({name:n,...result});cfg.tuning=n;persist();test=null;window.refreshSound?.(true);show('Calitate')})
- act('Anulează',()=>show('Calitate'))
+ const round=v=>Math.round(v*2)/2||0,result=Object.fromEntries(Object.keys(NONE).map(k=>[k,round(test.set[k])]))
+ Object.assign(test.set,result);begin('Calibrare finalizată');note('Rezultat: '+summary(result))
+ const pair=el('div','',panel,'qrow'),state=el('p','');state.setAttribute('role','status')
+ const hear=plain=>{test.plain=plain;window.refreshSound?.();state.textContent=plain?'Se aude: fără calibrare':'Se aude: cu calibrare';[on,off].forEach((b,i)=>{b.classList.toggle('on',!i===!plain);b.setAttribute('aria-pressed',String(!i===!plain))})}
+ const on=act('Cu calibrare',()=>hear(false),pair),off=act('Fără calibrare',()=>hear(true),pair);hear(false)
+ const name=field('Nume',tr('Căștile mele'))
+ act('Salvează',()=>{const n=name.value.trim();if(!n||n==='Fără')return;cfg.tunings=cfg.tunings.filter(x=>x.name!==n).concat({name:n,...result});cfg.tuning=n;persist();test=null;window.refreshSound?.(true);show('Calitate');notify('Calibrare salvată și activă.')}).className='primary'
+ const end=el('div','',panel,'qrow');act('Înapoi',back,end);act('Renunță',()=>show('Calitate'),end)
+ if(!$('perOutput').hidden&&!$('eachOutput').checked)note('Pentru ca aceste căști să își regăsească singure calibrarea, pornește „Profil pentru fiecare ieșire” din Meniu.')
 }
 })()

@@ -465,3 +465,7 @@ section .heading .studioClear{gap:6px;min-height:38px;padding:7px 13px;border:0;
 @media(min-width:700px){#panel .menuTile{display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:2px 14px;min-height:76px;padding:12px 16px}.menuTile svg{grid-row:1/3;margin:0;align-self:center}}
 @media(max-width:760px) and (orientation:landscape){:root:root:root:root:root body:not(.focusMode) section>.line>.heading{flex-wrap:wrap;flex:1 1 100%;gap:8px 6px}section .heading h1{white-space:nowrap}section .heading #add{padding:9px 13px}:root section .heading .studioOpen{padding:7px 11px}}
 @media(max-width:760px) and (orientation:landscape){:root section .heading #add svg{display:none}:root:root section .heading .studioClear{order:3}}
+/* Calibration test */
+.testBar{display:block;width:100%;height:6px;margin:4px 0 14px;border:0;border-radius:6px;overflow:hidden;background:#ffffff1c;accent-color:var(--gold);appearance:none}
+.testBar::-webkit-progress-bar{background:#ffffff1c}.testBar::-webkit-progress-value{background:var(--gold)}.testBar::-moz-progress-bar{background:var(--gold)}
+#panel .qrow button[aria-pressed=true]{color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}

@@ -40,7 +40,7 @@ area.onpointerup=area.onpointercancel=()=>{held=-1}
 amount.oninput=()=>{eqAmount=amount.value/100;applyMode(mode)}
 deep.oninput=()=>{cfg.virtualBass=+deep.value;reconfigure()}
 cross.onchange=()=>{cfg.crossfeed=cross.checked;reconfigure()}
-window.resetTone=()=>{Object.assign(cfg,{eq:Array(10).fill(0),bass:0,virtualBass:0,crossfeed:false,tuning:''});persist()}
+window.resetTone=()=>{Object.assign(cfg,{eq:Array(10).fill(0),bass:0,virtualBass:0,crossfeed:false,tuning:'',full:false});persist()}
 // Own profiles hold the whole tone, not only the bands.
 $('keepTone').onsubmit=e=>{
  e.preventDefault();const name=$('toneName').value.trim();if(!name)return
@@ -95,7 +95,7 @@ window.drawTone()
 // allows it. Everything stays in this browser.
 ;(()=>{
 const {cfg,persist,adopt}=window.studioKit,md=navigator.mediaDevices,box=$('eachOutput'),info=$('outputNow')
-const KEYS=['amp','bass','balance','width','virtualBass','crossfeed','tuning'],LIMIT=20
+const KEYS=['amp','bass','balance','width','virtualBass','crossfeed','tuning','full','quiet'],LIMIT=20
 const possible=!!(direct.setSinkId&&md?.enumerateDevices)
 let state={on:false,last:'',sounds:{}},busy=false,again=false,applying=false
 try{const s=JSON.parse(localStorage.undaOutputs||'null');if(s&&typeof s.sounds==='object'&&s.sounds)state={on:s.on===true,last:String(s.last||''),sounds:s.sounds}}catch{}
