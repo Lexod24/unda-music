@@ -6,6 +6,7 @@ const paths={
  head:'M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H4ZM17 14h3v6h-3Z',level:'M4 10v4h4l5 4V6L8 10ZM17 9a4 4 0 0 1 0 6',blend:'M3 17c6 0 6-10 12-10h6M3 7c6 0 6 10 12 10h6',cast:'M3 9V5h18v14h-7M3 13a6 6 0 0 1 6 6M3 17a2 2 0 0 1 2 2',
  sort:'M4 6h16M7 12h10M10 18h4',check:'m4 12 5 5L20 6',plus:'M12 4v16M4 12h16',save:'M12 3v12m-5-5 5 5 5-5M4 20h16',theme:'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3a3 3 0 0 0 3-3c0-5-4-9-9-9Z',
  image:'M4 5h16v14H4ZM4 16l5-5 5 5 2-2 4 4M15.500 9.500h.01',star:'M12 3l2.700 5.900 6.300.700-4.700 4.300 1.300 6.300L12 17l-5.600 3.200 1.300-6.300L3 9.600l6.300-.700Z',
+ search:'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.200 15.200 20.500 20.500',remote:'M8 2.500h8a1.500 1.500 0 0 1 1.500 1.500v16a1.500 1.500 0 0 1-1.500 1.500H8A1.500 1.500 0 0 1 6.500 20V4A1.500 1.500 0 0 1 8 2.500ZM12 10.500a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400ZM10 14.500h.01M14 14.500h.01M10 17.500h.01M14 17.500h.01',
  delete:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
  wave:'M3 12h2l2-7 4 15 4-13 2 5h4',chart:'M4 20V10m6 10V4m6 16v-7m4 7H2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 6 0 0 1 16 0',awake:'M12 4V2m0 20v-2m8-8h2M2 12h2m13-5 1.500-1.500M5.500 18.500 7 17m10 0 1.500 1.500M5.500 5.500 7 7m9 5a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',spark:'M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900ZM19 16v5M16.500 18.500h5',cloud:'M7 18a4.500 4.500 0 0 1-.500-8.970A6 6 0 0 1 18 10.500a3.800 3.800 0 0 1-.500 7.500Z',send:'M7 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM10 12h11m-3.500-3.500L21 12l-3.500 3.500',near:'M9 12a5 5 0 1 0 0 .01M15 7a5 5 0 1 1 0 10',list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h7',text:'M4 5h16v11H11l-5 4v-4H4ZM8 9h8M8 12h5',grid:'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z'
 }
@@ -47,6 +48,7 @@ const groups={
   ['text','Versuri','Textul piesei, sincronizat cu muzica','lyrics lrc karaoke cuvinte text',()=>show('Versuri'),()=>window.lyricsReady?.()?'Disponibile':''],
   ['speed','Viteză și salturi','Viteza redării și salturi în piesă','tempo derulare inainte inapoi',()=>at('Redare','Viteză'),()=>String(cfg.speed).replace('.',',')+'×'],
   ['car','Mod auto','Comenzi mari, ecran mereu activ','masina condus',()=>openCar()],
+  ['remote','Telecomandă','Controlează muzica de pe alt dispozitiv','telefon laptop calculator distanta comanda volum',()=>show('Telecomandă'),()=>window.remoteKit?.role?'Activă':''],
   ['cast','Dispozitive','Boxe, căști, AirPlay, Google Cast','bluetooth televizor iesire',leave(()=>$('devices').click())]
  ],
  'Sunet':[
@@ -62,6 +64,7 @@ const groups={
  ],
  'Bibliotecă':[
   ['plus','Adaugă muzică','Fișiere, foldere sau linkuri','import incarca',leave(()=>$('add').click())],
+  ['search','Caută melodii','Muzică liberă de la artiști independenți, prin Audius','audius online streaming gratuit descopera nou cauta piese artisti',()=>show('Caută melodii')],
   ['cloud','Muzică din cloud',window.cloudNames?.()+', cu redare directă','google drive dropbox icloud onedrive online streaming nor',()=>show('Muzică din cloud')],
   ['sort','Sortare și filtre','Artiști, albume, genuri, duplicate','organizare colectii top neascultate lossless',()=>at('Bibliotecă'),()=>collectionLabel()],
   ['list','Foldere','Folderele importate, actualizate împreună','director sincronizare reimport actualizare calculator',()=>show('Foldere'),()=>folders.length?String(folders.length):''],

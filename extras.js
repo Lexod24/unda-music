@@ -90,6 +90,7 @@ window.listTools=(box,id,l)=>{
 window.audioDetails=async t=>{
  show('Bibliotecă');panel.replaceChildren();title(meta(t).name)
  const row=(k,v)=>v&&note(k+' · '+v)
+ if(t.open){row('Sursă','Audius');row('Artist',meta(t).artist);row('Durată',fmt(meta(t).duration));act('Vezi pe Audius',()=>window.openPage(t));return}
  if(t.cloud)row('Sursă',t.source+(t.file?' · păstrată offline':''))
  if(!fileOf(t)){if(t.cloud){row('Fișier',t.cloud.name);row('Mărime',(t.cloud.size/1048576).toFixed(1).replace('.',',')+' MB');return row('Durată',fmt(meta(t).duration))}row('Sursă',t.id.startsWith('demo')?'Demo · FLAC 16 biți, 48 kHz':missing(t)?'De reconectat':'Link online, necesită internet');return row('Durată',fmt(meta(t).duration))}
  row('Fișier',fileOf(t).name);row('Mărime',(fileOf(t).size/1048576).toFixed(1).replace('.',',')+' MB'+(t.file?' · disponibil offline':''))

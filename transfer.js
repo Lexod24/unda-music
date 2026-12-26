@@ -30,7 +30,7 @@ let trouble=''
 function drop(reason=''){
  if(!link)return
  const old=link;link=null;clearTimeout(old.timer);clearTimeout(old.slow);old.over?.(Error('lost'));try{old.channel?.close()}catch{}try{old.peer.close()}catch{}
- lock?.release?.().catch(()=>{});lock=null;trouble=reason;view='start';camera(false);redraw();if(reason&&!pageOpen())message(reason)
+ lock?.release?.().catch(()=>{});lock=null;window.remoteKit?.gone(reason);trouble=reason;view='start';camera(false);redraw();if(reason&&!pageOpen())message(reason)
 }
 function fresh(){
  drop();trouble='';const peer=new RTCPeerConnection({iceServers:[]}),me=link={peer,parts:[],timer:0};me.timer=setTimeout(()=>{if(link===me&&!me.ready)drop('Codul a expirat. Creează unul nou.')},LIFE)
@@ -81,8 +81,9 @@ function receive(me,data){
  if(typeof data!=='string'){if(me.file)take(me,data);return}
  me.parts.push(data.slice(1));if(data[0]==='+'){if(me.parts.length>400)drop(why.lost);return}
  let x;try{x=JSON.parse(me.parts.join(''))}catch{return drop(why.lost)}me.parts=[]
- if(x.t==='hello'){me.ready=true;me.theirs={keys:new Set(Array.isArray(x.keys)?x.keys:[]),marks:new Set(Array.isArray(x.marks)?x.marks:[])};if(typeof x.name==='string')me.name=x.name.replace(/[<>&"]/g,'').slice(0,40);view='ready';camera(false);redraw();if(!pageOpen())message('Conectat cu '+me.name)}
+ if(x.t==='hello'){me.ready=true;me.theirs={keys:new Set(Array.isArray(x.keys)?x.keys:[]),marks:new Set(Array.isArray(x.marks)?x.marks:[])};if(typeof x.name==='string')me.name=x.name.replace(/[<>&"]/g,'').slice(0,40);view='ready';camera(false);redraw();if(!window.remoteKit?.met()&&!pageOpen())message('Conectat cu '+me.name)}
  else if(['accept','refuse','saved','full','failed'].includes(x.t))me.answer?.(x)
+ else if(String(x.t).startsWith('r-'))window.remoteKit?.heard(x)
  else if(x.t==='offer')asked(me,x)
  else if(x.t==='song')begin(me,x)
  else if(x.t==='end')chain=chain.then(()=>finish(me))
@@ -241,7 +242,7 @@ views[PAGE]=()=>{
  const row=(name,kind)=>{const list=chosen(kind),need=lacking(me,list);if(!list.length)return;act(name+' · '+(need.length?songs(need.length)+', '+size(need.reduce((s,t)=>s+t.file.size,0)):'deja trimise'),()=>give(kind)).className=kind==='all'&&need.length?'primary':''}
  el('h3','Trimite',panel);row('Toată biblioteca','all');row('Favorite','like');row('Piesa curentă','one');for(const id of playlists())row(getData(id).name,id)
  if(!tracks.some(t=>t.file))note('Pe acest dispozitiv nu sunt piese importate. Trimite de pe celălalt dispozitiv.')
- note('Piesele care se află deja pe celălalt dispozitiv nu se trimit din nou.');act('Deconectează',()=>drop())
+ note('Piesele care se află deja pe celălalt dispozitiv nu se trimit din nou.');act('Telecomandă',()=>show('Telecomandă')).className='accent';act('Deconectează',()=>drop())
 }
-window.transferKit={pack,unpack,use,get link(){return link},get view(){return view},drop}
+window.transferKit={say:x=>{if(link?.ready&&link.channel.readyState==='open')send(x)},pack,unpack,use,get link(){return link},get view(){return view},drop}
 })()

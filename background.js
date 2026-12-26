@@ -93,7 +93,7 @@
    for(const k of ['volume','muted','loop'])processed[k]=old[k]
    old.pause();old.removeAttribute('src');old.load();a=processed
   }
-  if(src){a.src=src;if(at>0)a.currentTime=at}
+  if(src){sharing(a,current);a.src=src;if(at>0)a.currentTime=at}
   route()
   if(!playing)return Promise.resolve()
   graph?.ctx.resume().catch(()=>{})

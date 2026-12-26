@@ -54,7 +54,7 @@
   }
   window.airRouting=enable;route()
   $('sound').disabled=enable
-  if(old!==a&&src){a.src=src;a.currentTime=at;if(playing)resume()}
+  if(old!==a&&src){sharing(a,current);a.src=src;a.currentTime=at;if(playing)resume()}
  }
  air.onclick=()=>{
   try{

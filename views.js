@@ -82,6 +82,7 @@ window.welcome=box=>{
  const w=document.createElement('div');w.className='welcome';w.innerHTML='<h2>Muzica ta începe aici</h2><p>Adaugă piese de pe acest dispozitiv sau primește-le direct de pe altul.</p>';box.append(w)
  button(w,'Adaugă muzică',()=>$('add').click(),'primary')
  button(w,'Primește de pe alt dispozitiv',()=>window.showStudio('Transfer între dispozitive'))
+ button(w,'Caută muzică liberă',()=>window.showStudio('Caută melodii'))
  if(window.cloudOffered?.())button(w,'Muzică din cloud',()=>window.showStudio('Muzică din cloud'))
 }
 function home(){
@@ -142,6 +143,7 @@ window.trackMenu=(t,pick,remove)=>{
   add('Redă la urmă',()=>enqueue(false))
  }
  if(t.cloud)add(t.file?'Redă din nou din '+t.source:'Descarcă pe dispozitiv',()=>t.file?window.releaseOffline(t):window.keepOffline(t))
+ if(t.open)add('Vezi pe Audius',()=>window.openPage(t))
  if(fileOf(t)||t.id.startsWith('demo'))add('Piese asemănătoare',()=>window.openSimilar(t))
  add('Adaugă în listele mele',()=>editList(t))
  extra.push(add('Informații audio',()=>window.audioDetails(t)),add('Detalii și copertă',()=>window.editTags(t)))

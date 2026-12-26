@@ -3,28 +3,32 @@ let running=0
 // Single source for the title and artist shown in rows, collections, search and
 // on the lock screen. Priority: local edits, file tags, then "Artist - Title".
 function trackInfo(t){
- const info=albumInfo.get(t)||{},edit=t.meta||{}
+ const info=albumInfo.get(t)||t.open||{},edit=t.meta||{}
  const parts=t.name.split(/\s+[-–—]\s+/)
  const byFile=(t.file||t.cloud)&&parts.length>1&&parts[0].length<48
  return {
-  name:edit.name||info.name||(byFile?parts.slice(1).join(' – '):t.name),
+  name:edit.name||info.name||info.title||(byFile?parts.slice(1).join(' – '):t.name),
   artist:edit.artist||info.artist||(byFile&&!/^\d+$/.test(parts[0])?parts[0]:''),
   album:edit.album||info.album||'',
   genre:edit.genre||info.genre||'',
   year:edit.year||(info.year?String(info.year):''),
-  art:edit.cover||info.art||t.art+'.jpg'
+  art:edit.cover||(!lostArt.has(info.art)&&info.art)||t.art+'.jpg'
  }
 }
+// A cover from the network may be out of reach: the picture of Unda takes its place.
+const lostArt=new Set()
+document.addEventListener('error',e=>{const i=e.target,src=i.getAttribute?.('src');if(i.tagName!=='IMG'||!/^https:/.test(src)||!tracks.concat(queue).some(t=>t.open?.art===src))return;lostArt.add(src);i.src='0.jpg'},true)
+window.addEventListener('online',()=>{lostArt.clear();if(current)paintTrack(current)})
 function paintTrack(t,row){
  const info=albumInfo.get(t)
  const {name,artist:known,art}=trackInfo(t),artist=known||t.source
  if(row){
   const title=row.querySelector('b')
   title.textContent=name;title.title=t.name
-  row.querySelector('small').textContent=missing(t)?'Reconectează':artist+(t.cloud&&!fileOf(t)?artist===t.source?'':' · '+t.source:!t.file&&!t.cloud&&!t.id.startsWith('demo')?' · Online':'')
+  row.querySelector('small').textContent=missing(t)?'Reconectează':artist+(t.cloud&&!fileOf(t)?artist===t.source?'':' · '+t.source:t.open?' · Audius':!t.file&&!t.cloud&&!t.id.startsWith('demo')?' · Online':'')
   const image=row.querySelector('img')
   if(image.getAttribute('src')!==art)image.src=art
-  if(info?.duration)row.querySelector('time').textContent=fmt(info.duration)
+  const long=info?.duration||t.open?.duration;if(long)row.querySelector('time').textContent=fmt(long)
  }
  if(current===t){
   $('song').textContent=name;$('song').title=t.name;$('artist').textContent=artist

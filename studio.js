@@ -445,7 +445,7 @@ function transition(){
  if(!(cfg.overlap||cfg.continuous)||!local(next)||next===current||left>cfg.overlap+6)return
  if(!readyTrack){
   readyTrack=next
-  spare.preload='auto';spare.muted=a.muted;spare.volume=a.volume;spare.src=fileOf(next)?(readyURL=URL.createObjectURL(fileOf(next))):next.src
+  spare.preload='auto';spare.muted=a.muted;spare.volume=a.volume;sharing(spare,next);spare.src=fileOf(next)?(readyURL=URL.createObjectURL(fileOf(next))):next.src
   spare.load()
   setLevel(spare,next)
   const at=window.resumeAt(next)
@@ -585,7 +585,7 @@ function backup(){
   const parts=[],items=tracks.map(t=>{
    const key=keyOf(t),f=include.checked&&t.file
    if(f)parts.push(f)
-   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),cloud:t.cloud,size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
+   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),cloud:t.cloud,open:t.open,size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
   })
   const lists=playlists().map(id=>({id,...getData(id)}))
   const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{},years:window.yearsToSave?.()},playback:getData('playback'),settings:{...window.undaLevel.record(),studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
@@ -614,7 +614,7 @@ function backup(){
     if(typeof x.meta?.cover==='string'&&x.meta.cover.startsWith('data:image/jpeg;base64,'))meta.cover=x.meta.cover
     const f=size?new File([file.slice(pos,pos+size)],filename,{type,lastModified:date}):undefined
     pos+=size
-    return {key,f,marks,chapters,lyrics,tone,cloud:window.cloudOf?.(x.cloud)||undefined,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
+    return {key,f,marks,chapters,lyrics,tone,cloud:window.cloudOf?.(x.cloud)||undefined,open:window.openOf?.(x.open)||undefined,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
    })
    if(pos!==file.size-12||lists.some(p=>!/^p_[a-f0-9-]{36}$/.test(p.id)||typeof p.name!=='string'||!Array.isArray(p.keys)||!p.keys.every(valid)))throw Error()
    if(playback&&(![playback.queue,playback.recent].every(v=>Array.isArray(v)&&v.every(valid))||!Number.isFinite(playback.seconds)||(playback.track&&!valid(playback.track))))throw Error()
@@ -626,6 +626,7 @@ function backup(){
     const next=t?{...t,like:t.like||data.like,meta:t.meta||data.meta}:{...data,id:'remote:'+key,key,date:Date.now(),source:'De reconectat'}
     if(f&&missing(next)){next.file=f;next.source='Import local'}
     if(next.cloud&&missing(next))await window.placeCloud?.(next)
+    if(next.open&&missing(next))window.placeOpen(next,next.open)
     await write(next.id,next)
     if(t)Object.assign(t,next);else tracks.push(next)
     if(marks&&!getData('marks_'+key))put('marks_'+key,marks,false)

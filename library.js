@@ -1,6 +1,9 @@
 let cloud,userId='',state={},prefix='',chosen='',restoring=false,connected=false
 // copy: a song from the cloud whose whole file is in the cache of this device.
-const keyOf=t=>t.key||t.id, missing=t=>!t.file&&!t.src, fileOf=t=>t?.file||t?.copy, playsHere=t=>!!t&&(!!fileOf(t)||!!t.cloud||t.id.startsWith('demo'))
+const keyOf=t=>t.key||t.id, missing=t=>!t.file&&!t.src, fileOf=t=>t?.file||t?.copy, playsHere=t=>!!t&&(!!fileOf(t)||!!t.cloud||!!t.open&&!plainOnly.has(t)||t.id.startsWith('demo'))
+// Music found online is asked for openly, so that the equalizer may work on it.
+const plainOnly=new WeakSet()
+const sharing=(p,t)=>{if(t?.open&&!fileOf(t)&&!plainOnly.has(t))p.crossOrigin='anonymous';else if(p.hasAttribute('crossorigin'))p.removeAttribute('crossorigin')}
 const findTrack=k=>tracks.find(t=>keyOf(t)===k)
 const resolveKeys=keys=>Array.isArray(keys)?keys.map(findTrack).filter(Boolean):[]
 const getData=id=>state[id]?.value
@@ -26,7 +29,7 @@ function put(id,value,immediate=true){
  if(immediate)send(id)
 }
 function publishTrack(t){
- if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link,...(t.cloud&&{cloud:t.cloud})})
+ if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link,...(t.cloud&&{cloud:t.cloud}),...(t.open&&{open:t.open})})
 }
 function forget(...list){
  const gone=new Set(list.map(keyOf)),stays=k=>!gone.has(k)
@@ -174,6 +177,7 @@ async function applyTrack(id,v){
  const target=t||{id:'remote:'+key,key,source:'De reconectat',date:Date.now()}
  Object.assign(target,{name:v.name,art:v.art,like:!!v.like,link:!!v.link})
  if(!target.file&&v.cloud&&window.cloudOf?.(v.cloud)){target.cloud=v.cloud;await window.placeCloud(target)}
+ if(!target.file&&v.open)window.placeOpen?.(target,v.open)
  if(!t){tracks.unshift(target);if(!getData('playback'))queue.unshift(target)}
  await write(target.id,target)
 }
@@ -192,7 +196,7 @@ async function receive(entries){
  }
  connected=true
  for(const [id,r] of Object.entries(state))if(r.dirty&&(!remote.has(id)||remote.get(id).changed<r.changed))send(id)
- if((refresh&&a.paused)||(current&&!tracks.includes(current)))restore()
+ if((refresh&&a.paused)||(current&&!current.open&&!tracks.includes(current)))restore()
  else render()
  statusText('Sincronizare activă • '+(cloud.user.email||'Cont conectat'))
 }

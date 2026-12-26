@@ -392,3 +392,26 @@ section .heading .studioClear{gap:6px;min-height:38px;padding:7px 13px;border:0;
 @media(max-width:420px){#panel .detailList button{grid-template-columns:1fr;gap:8px}}
 #panel .detailList small,#panel .folderRow small,#panel .detailList b,#panel .folderRow b{margin:0;padding:0;display:block}
 #panel .folderRow button{padding:0 16px}
+
+/* Music found online */
+.openForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:14px}
+#panel .openForm #openWords{width:100%;max-width:none;min-height:46px;font-size:16px}
+#panel .openForm button{margin:0;min-height:46px}
+#panel .foundRow .pick.playing b{color:var(--gold)}
+/* Remote control */
+.far{display:grid;justify-items:center;text-align:center;gap:6px}
+#farCover{width:min(52vw,220px);aspect-ratio:1;object-fit:cover;border-radius:16px;margin-bottom:8px}
+#farSong{font-size:19px;overflow-wrap:anywhere}
+#farArtist{color:var(--quiet);font-size:15px}
+.farLine time:last-child{text-align:right}
+#panel .far>*{margin-top:0;margin-bottom:0}#panel #farCover{margin-bottom:10px}#panel #farArtist{margin-bottom:12px}
+.farLine{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center;width:100%;font-variant-numeric:tabular-nums;color:var(--quiet);font-size:13px}
+#panel .far input[type=range]{height:32px;touch-action:none}
+.farKeys{display:grid;grid-template-columns:repeat(2,minmax(44px,56px)) 72px repeat(2,minmax(44px,56px));align-items:center;justify-content:center;gap:6px;width:100%}
+#panel .farKeys button{width:100%;height:56px;min-height:0;margin:0;padding:0;border:0;background:none;display:grid;place-items:center;border-radius:50%}
+#panel .farKeys #farPlay{width:72px;height:72px;background:var(--gold);color:var(--ink)}
+.farVolume{width:100%;color:var(--quiet);font-size:14px;text-align:left}
+#panel .farRow{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;justify-content:start;gap:2px;width:100%;min-height:52px;margin:0;padding:7px 8px;background:none;border:0;border-radius:12px;text-align:left}
+#panel .farRow:hover{background:#ffffff0d}
+#panel .farRow>*{margin:0;padding:0}.farRow b{font-weight:500;overflow-wrap:anywhere}.farRow small{color:var(--quiet)}
+@media (max-height:480px){#farCover{width:120px}}
