@@ -33,7 +33,11 @@ function drop(reason=''){
  lock?.release?.().catch(()=>{});lock=null;window.remoteKit?.gone(reason);trouble=reason;view='start';camera(false);redraw();if(reason&&!pageOpen())message(reason)
 }
 function fresh(){
- drop();trouble='';const peer=new RTCPeerConnection({iceServers:[]}),me=link={peer,parts:[],timer:0};me.timer=setTimeout(()=>{if(link===me&&!me.ready)drop('Codul a expirat. Creează unul nou.')},LIFE)
+ drop();trouble='';const peer=new RTCPeerConnection({iceServers:[]}),me=link={peer,parts:[],timer:0};me.timer=setTimeout(()=>{
+  if(link!==me||me.ready)return
+  // A code on the screen is renewed by itself; one nobody looks at ends without a word.
+  if(view==='show'&&pageOpen())invite().catch(()=>drop());else drop(pageOpen()?'Codul a expirat. Creează unul nou.':'')
+ },LIFE)
  peer.onconnectionstatechange=()=>{
   if(link!==me)return
   if(peer.connectionState==='failed')drop(me.ready?why.lost:why.never)
@@ -49,12 +53,12 @@ function attach(me,channel){
  channel.onclose=()=>{if(link===me)drop(why.lost)}
  channel.onmessage=e=>{if(link===me)receive(me,e.data)}
 }
-async function invite(){
+async function invite(to){
  const me=fresh();attach(me,me.peer.createDataChannel('unda'))
  await me.peer.setLocalDescription(await me.peer.createOffer());await gathered(me.peer);if(link!==me)return
- me.code=pack(me.peer.localDescription.sdp,'O');view='show';redraw()
+ me.code=pack(me.peer.localDescription.sdp,'O');if(to){me.name=to.name;me.to=to;view='wait';to.say({t:'t-code',code:me.code});setTimeout(()=>{if(link===me&&!me.ready)drop(to.name+' nu răspunde sau este în altă rețea. Transferul cere aceeași rețea Wi‑Fi pe ambele dispozitive.')},30000)}else view='show';redraw()
 }
-async function use(text){
+async function use(text,from){
  const x=unpack(text);if(!x){notify('Acesta nu este un cod Unda.');return false}
  if(x.kind==='A'){
   if(!link||link.ready||link.peer.signalingState!=='have-local-offer'){notify('Codul de răspuns aparține altei conectări. Creează un cod nou.');return false}
@@ -66,9 +70,22 @@ async function use(text){
  try{
   me.peer.ondatachannel=e=>attach(me,e.channel)
   await me.peer.setRemoteDescription({type:'offer',sdp:x.sdp});await me.peer.setLocalDescription(await me.peer.createAnswer());await gathered(me.peer);if(link!==me)return true
-  me.code=pack(me.peer.localDescription.sdp,'A');view='answer';redraw()
+  me.code=pack(me.peer.localDescription.sdp,'A');if(from){me.name=from.name;from.say({t:'t-code',code:me.code});setTimeout(()=>{if(link===me&&!me.ready)drop(why.never)},25000)}else view='answer';redraw()
  }catch{drop('Codul nu a putut fi folosit. Creează unul nou.')}
  return true
+}
+
+// --- Devices of the same account exchange the codes by themselves.
+const reach=d=>{trouble='';view='wait';invite(d).catch(()=>drop('Conexiunea nu a putut fi pregătită. Încearcă din nou.'));redraw()}
+async function fromAccount(x,d){
+ if(x.t==='t-no'){if(link?.to?.id===d.id&&!link.ready)drop(d.name+' este ocupat cu alt transfer.');return}
+ if(x.t!=='t-code'||typeof x.code!=='string'||x.code.length>2000)return
+ const c=unpack(x.code);if(!c)return
+ if(c.kind==='A'){if(link?.to?.id===d.id)use(x.code);return}
+ if(!window.RTCPeerConnection||!db||link?.incoming||link?.outgoing)return d.say({t:'t-no'})
+ // Both asked at the same moment: one of the two questions is enough.
+ if(link?.to?.id===d.id&&!link.ready&&link.code>x.code)return
+ use(x.code,d)
 }
 
 // --- Messages: texts in parts, songs as plain bytes between two texts.
@@ -108,7 +125,7 @@ async function give(kind){
   const words=await window.allLyrics()
   for(const t of need){
    if(me.stopped)throw Error('cancel');const key=keyOf(t),f=t.file;out.name=meta(t).name;progress()
-   send({t:'song',key,name:t.name,meta:t.meta,like:!!t.like,art:t.art,file:{name:f.name,type:f.type,size:f.size,date:f.lastModified},marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key)})
+   send({t:'song',key,shelf:t.shelf,name:t.name,meta:t.meta,like:!!t.like,art:t.art,file:{name:f.name,type:f.type,size:f.size,date:f.lastModified},marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key)})
    const step=Math.min(65536,me.peer.sctp?.maxMessageSize||65536)
    for(let at=0;at<f.size;at+=1<<20){
     let b;try{b=await f.slice(at,at+(1<<20)).arrayBuffer()}catch{throw Error('read')}
@@ -156,7 +173,7 @@ async function finish(me){
   if(typeof x.meta?.cover==='string'&&x.meta.cover.length<2e6&&x.meta.cover.startsWith('data:image/jpeg;base64,'))info.cover=x.meta.cover
   // A song that is known only by name, from the account or a backup, gets its file here.
   const twin=!findTrack(key)&&await window.twinOf(file);if(twin){await window.giveFile(twin,file);if(x.like&&!twin.like){twin.like=true;save(twin);publishTrack(twin)}me.map.set(x.key,keyOf(twin));me.got++;if(me.incoming)me.incoming.done++;answer('saved');render();progress();return}
-  const old=findTrack(key),next=old?{...old,like:old.like||!!x.like,meta:old.meta||(x.meta?info:undefined)}:{id:'remote:'+key,key,name:text(x.name,250)||file.name,art:[0,1,2,3].includes(x.art)?x.art:0,like:!!x.like,date:Date.now(),...(x.meta?{meta:info}:{})}
+  comeBack(key);const old=findTrack(key),next=old?{...old,like:old.like||!!x.like,meta:old.meta||(x.meta?info:undefined)}:{id:'remote:'+key,key,name:text(x.name,250)||file.name,art:[0,1,2,3].includes(x.art)?x.art:0,like:!!x.like,date:Date.now(),...(x.meta?{meta:info}:{}),...(window.shelfKit.clean(x.shelf)&&{shelf:window.shelfKit.clean(x.shelf)})}
   if(!old||missing(old)||old.id.startsWith('demo')&&!old.file){next.file=file;next.source='Transfer'}
   await write(next.id,next);let t=old
   if(old){Object.assign(old,next)}else{t=next;tracks.unshift(t);queue.push(t)}
@@ -200,7 +217,7 @@ async function camera(on){
   }
  }catch(e){if(turn===filming&&state?.isConnected)state.textContent=e?.name==='NotAllowedError'?'Unda nu are acces la cameră. Permite accesul din setările browserului sau folosește codul text.':'Camera nu este disponibilă. Folosește codul text.'}
 }
-$('studio').addEventListener('close',()=>{camera(false);if(view==='scan')view=link?.code?'show':'start'})
+$('studio').addEventListener('close',()=>{trouble='';camera(false);if(view==='scan')view=link?.code?'show':'start'})
 
 // --- Page
 function progress(){
@@ -221,10 +238,13 @@ views[PAGE]=()=>{
  if(!db)return note('Stocarea locală nu este disponibilă, deci piesele nu pot fi primite sau trimise.')
  const me=link
  if(view==='start'||!me&&view!=='scan'){
-  view='start';if(trouble){el('p',trouble,panel,'toneSay')}
-  note('Trimite piese direct pe alt dispozitiv, fără internet și fără cont. Ambele trebuie să fie în aceeași rețea Wi‑Fi, cu Unda deschisă pe această pagină.')
-  act('Arată codul',()=>{invite().catch(()=>drop('Conexiunea nu a putut fi pregătită. Încearcă din nou.'))}).className='primary';act('Scanează codul',()=>{trouble='';view='scan';redraw()})
-  return note('Pe un dispozitiv arăți codul, pe celălalt îl scanezi. Nu contează care trimite.')
+  view='start';if(trouble){el('p',trouble,panel,'toneSay').setAttribute('role','status');trouble=''}
+  let box=panel
+  if(window.myDevices.on){note('Trimite piese direct pe alt dispozitiv din aceeași rețea Wi‑Fi. Fișierele nu trec prin internet.');window.deviceList(reach);box=el('details','',panel);el('summary','Fără cont',box)}
+  else note('Trimite piese direct pe alt dispozitiv, fără internet și fără cont. Ambele trebuie să fie în aceeași rețea Wi‑Fi, cu Unda deschisă pe această pagină.')
+  act('Arată codul',()=>{invite().catch(()=>drop('Conexiunea nu a putut fi pregătită. Încearcă din nou.'))},box).className=box===panel?'primary':'';act('Scanează codul',()=>{trouble='';view='scan';redraw()},box)
+  el('p','Pe un dispozitiv arăți codul, pe celălalt îl scanezi. Nu contează care trimite.',box)
+  if(box===panel&&typeof cloud==='object'&&cloud)note('Cu același cont pe ambele dispozitive nu mai sunt necesare coduri.');return
  }
  if(view==='show'){title('Pasul 1 din 2');note('Pe celălalt dispozitiv: Meniu → Transfer → Scanează codul.');picture();act('Am scanat. Continuă',()=>{view='scan';redraw()}).className='primary';typed('Conectează');act('Renunță',()=>drop());return}
  if(view==='scan'){title(me?.code?'Pasul 2 din 2':'Pasul 1 din 2');if(me?.code)note('Scanează codul care a apărut acum pe celălalt dispozitiv.');scanner();typed('Conectează');act('Înapoi',()=>{camera(false);view=link?.code?'show':'start';redraw()});return}
@@ -244,5 +264,5 @@ views[PAGE]=()=>{
  if(!tracks.some(t=>t.file))note('Pe acest dispozitiv nu sunt piese importate. Trimite de pe celălalt dispozitiv.')
  note('Piesele care se află deja pe celălalt dispozitiv nu se trimit din nou.');act('Telecomandă',()=>show('Telecomandă')).className='accent';act('Deconectează',()=>drop())
 }
-window.transferKit={say:x=>{if(link?.ready&&link.channel.readyState==='open')send(x)},pack,unpack,use,get link(){return link},get view(){return view},drop}
+window.transferKit={deviceName,heard:fromAccount,say:x=>{if(link?.ready&&link.channel.readyState==='open')send(x)},pack,unpack,use,get link(){return link},get view(){return view},drop}
 })()

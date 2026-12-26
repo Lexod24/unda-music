@@ -304,10 +304,10 @@ dialog,#upgrade{background:linear-gradient(160deg,#212124f2,#141518f7)}
 #panel .versions [aria-pressed=true]{background:linear-gradient(135deg,var(--gold-light,#fbe3c0),var(--gold));color:#17120b}
 #panel .toneState{text-align:center;color:var(--paper);margin:10px 0 14px}
 
-/* Adding music: beside the library on wide screens, on the home page on phones. The account: only on the home page of a phone. */
+/* Adding music: beside the library everywhere, and on the home page on phones. The account: only on the home page of a phone. */
 section .heading #add{padding:9px 16px;font-size:14px;gap:6px;white-space:nowrap}
 @media(max-width:760px) and (orientation:portrait){
- section .heading #add,body:not([data-page=home]) #account{display:none}
+ body:not([data-page=home]) #account{display:none}
  .homeLine{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}
  :root:root #home .homeLine h2{margin:0}
  #home .homeAdd{flex:none;min-height:44px;padding:9px 15px;gap:7px;border-radius:22px;background:#ffffff12;color:var(--gold);font-size:14px}
@@ -369,9 +369,9 @@ section .heading #add{padding:9px 16px;font-size:14px;gap:6px;white-space:nowrap
 
 /* Emptying the library, apart from adding to it */
 section .heading .studioClear{gap:6px;min-height:38px;padding:7px 13px;border:0;border-radius:20px;background:#ffffff12;color:#e69e90;font-size:13px;white-space:nowrap}
-@media(max-width:760px){:root section .heading{flex-wrap:wrap;justify-content:flex-start;gap:10px 8px}section .heading #count{margin-left:auto}section .heading:after{content:'';order:1;flex:0 0 100%;height:0;margin-top:-10px}section .heading .studioOpen,section .heading .studioClear{order:2;min-height:44px}}
+@media(max-width:760px){:root section .heading{flex-wrap:wrap;justify-content:flex-start;gap:10px 8px}section .heading #count{margin-left:auto}section .heading:after{content:'';order:1;flex:0 0 100%;height:0;margin-top:-10px}section .heading .studioOpen,section .heading .studioClear{order:3;min-height:44px}section .heading #add{order:2;min-height:44px}}
 /* Where columns are narrow the sign is enough; its name stays for screen readers and on hover. */
-@media(min-width:841px) and (max-width:1699px){section .heading .studioClear{flex:0 0 44px;width:44px;padding:0;justify-content:center}section .heading .studioClear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:760px),(min-width:841px) and (max-width:1699px){section .heading .studioClear{flex:0 0 44px;width:44px;padding:0;justify-content:center}section .heading .studioClear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* A very large count moves the last button to a second row instead of under the next column. */
 @media(min-width:841px){:root:root:root:root:root body:not(.focusMode) section>.line>.heading,:root:root:root:root body:not(.focusMode):has(#next-up:not([hidden])) section>.line>.heading{flex-wrap:wrap;row-gap:10px}}
 /* Editing many songs, details found, folders */
@@ -415,3 +415,53 @@ section .heading .studioClear{gap:6px;min-height:38px;padding:7px 13px;border:0;
 #panel .farRow:hover{background:#ffffff0d}
 #panel .farRow>*{margin:0;padding:0}.farRow b{font-weight:500;overflow-wrap:anywhere}.farRow small{color:var(--quiet)}
 @media (max-height:480px){#farCover{width:120px}}
+/* Devices of the account */
+#deviceList{display:grid;gap:8px;margin-bottom:14px}
+#panel #deviceList .deviceRow{position:relative;min-height:64px;padding:11px 44px 11px 16px;background:#ffffff0b;border:1px solid var(--gold-soft)}
+#panel #deviceList .deviceRow:after{content:"›";position:absolute;right:18px;top:50%;transform:translateY(-54%);font-size:24px;color:var(--gold)}
+.deviceRow b{font-size:16px}
+/* One option at a time, and separate libraries */
+#panel>[hidden],#settings [hidden]{display:none!important}
+#shelves{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px}#shelves::-webkit-scrollbar{display:none}
+#shelves button{flex:none;min-height:44px;max-width:220px;padding:0 16px;border-radius:22px;background:#ffffff0b;border:1px solid #ffffff1c;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shelves button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+#where{max-width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+#where p{color:var(--quiet);margin:4px 0 16px;overflow-wrap:anywhere}
+.whereList{display:grid;gap:10px}
+.whereList button{min-height:46px;width:100%;margin:0}
+.whereList .whereChoice{display:grid;gap:3px;text-align:left;justify-items:start;justify-content:start;padding:13px 16px;border-radius:14px;background:#ffffff0b;border:1px solid var(--gold-soft)}
+.whereList .whereChoice>*{margin:0;padding:0}.whereChoice small{color:var(--quiet);overflow-wrap:anywhere}
+#panel .folderRow{display:flex;flex-wrap:wrap}.folderRow .title{flex:1 1 100%}
+.styleSettings{width:100%;min-height:46px;margin-top:14px}
+@media(max-width:359px){section .heading #add{padding:9px 11px}:root section .heading .studioOpen{padding:7px 10px}section .heading .studioClear{order:3}:root section .heading{column-gap:6px}}
+/* What plays next */
+.lineList{position:relative}
+.lineRow{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;min-height:62px;border-radius:12px}
+.lineNow{grid-template-columns:minmax(0,1fr);background:#ffffff0b}
+#panel .lineRow .pick{width:100%;min-height:58px;margin:0;padding:6px 8px;gap:12px;background:none;border:0;justify-content:flex-start;text-align:left;border-radius:12px;font-size:15px}
+#panel .lineRow .pick:hover{background:#ffffff0d;color:inherit}
+.lineRow .pick img{width:46px;height:46px;border-radius:9px;object-fit:cover;flex:none}
+.lineRow .title{flex:1;min-width:0;display:grid;gap:3px}
+#panel .lineRow .title>*{display:block;margin:0;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lineRow .title b{font-weight:500}.lineRow small{color:var(--quiet);font-size:13px}.lineNow b{color:var(--gold)}
+#panel .lineRow .lineOff,#panel .lineRow .lineGrip{width:44px;height:48px;min-height:0;margin:0;padding:0;background:none;border:0;color:var(--quiet);font-size:20px;display:grid;place-items:center}
+#panel .lineRow .lineGrip{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.lineList.moving .lineRow{transition:transform .16s}.lineList.moving .held{transition:none;position:relative;z-index:2;background:#2b2c30;box-shadow:0 8px 24px #0009}
+.lineMore{display:flex;flex-wrap:wrap;gap:8px;padding:2px 8px 12px}#panel .lineMore button{flex:1 1 auto;margin:0;min-height:44px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.lineList.moving .lineRow{transition:none}}
+#panel .markRow>:first-child{flex:1;justify-content:flex-start;text-align:left}#panel .markRow>:last-child{flex:0 0 46px;padding:0;justify-content:center}
+#panel.solo>details{border:0;padding:0;background:none}#panel.solo>details>summary{display:none}
+/* The menu starts from what people want to do */
+.menuTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#panel .menuTile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;min-height:122px;margin:0;padding:15px 15px 13px;border-radius:18px;text-align:left;background:linear-gradient(150deg,#ffffff12,#ffffff07);border:1px solid #ffffff14}
+#panel .menuTile:hover{border-color:var(--gold-soft)}
+.menuTile svg{width:26px;height:26px;color:var(--gold);margin-bottom:8px;flex:none}
+#panel .menuTile>b,#panel .menuTile>small{margin:0;padding:0;overflow-wrap:anywhere}
+.menuTile b{font-size:16px;font-weight:600;line-height:1.25;color:var(--paper)}.menuTile small{font-size:13px;line-height:1.35;color:var(--quiet)}
+.menuOften{display:flex;flex-wrap:wrap;gap:8px}#panel .menuOften button{min-height:44px;margin:0;padding:0 15px 0 11px;border-radius:22px;gap:8px;font-size:14px}.menuOften svg{width:19px;height:19px;color:var(--gold)}
+#panel .about{color:var(--paper);font-size:15.5px;margin:0 0 12px}
+#panel #menuAll{margin-top:8px;background:none;color:var(--quiet)}
+@media(max-width:359px){#panel .menuTile{padding:13px 12px 11px}}
+@media(min-width:700px){#panel .menuTile{display:grid;grid-template-columns:26px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:2px 14px;min-height:76px;padding:12px 16px}.menuTile svg{grid-row:1/3;margin:0;align-self:center}}
+@media(max-width:760px) and (orientation:landscape){:root:root:root:root:root body:not(.focusMode) section>.line>.heading{flex-wrap:wrap;flex:1 1 100%;gap:8px 6px}section .heading h1{white-space:nowrap}section .heading #add{padding:9px 13px}:root section .heading .studioOpen{padding:7px 11px}}
+@media(max-width:760px) and (orientation:landscape){:root section .heading #add svg{display:none}:root:root section .heading .studioClear{order:3}}

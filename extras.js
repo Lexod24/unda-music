@@ -15,8 +15,9 @@ window.flushRemoval=async()=>{
  const list=items.map(i=>i.t);for(const t of list)releaseArt(t)
  if(await erase(list))message('O piesă nu a putut fi eliminată din stocare.')
 }
-window.removeTracks=async list=>{
+window.removeTracks=async(list,here=false)=>{
  await flushRemoval();clearTimeout(edited?.timer);edited=null
+ if(here&&!setAway(x=>{for(const t of list)x[keyOf(t)]=t.name}))return
  const gone=new Set(list),wasQueue=queue.slice(),wasCurrent=current,at=a.currentTime
  pending={items:list.map(t=>({t,index:tracks.indexOf(t)})).sort((x,y)=>x.index-y.index),wasQueue,wasCurrent,at}
  tracks=tracks.filter(t=>!gone.has(t));queue=queue.filter(t=>!gone.has(t))
@@ -31,6 +32,7 @@ toast.querySelector('button').onclick=()=>{
  if(edited){const {undo,timer}=edited;edited=null;clearTimeout(timer);toast.hidden=true;return undo()}
  if(!pending)return
  const {items,timer,wasQueue,wasCurrent,at}=pending;pending=null;clearTimeout(timer);toast.hidden=true;try{localStorage.removeItem(goneMark())}catch{}
+ comeBack(...items.map(i=>keyOf(i.t)))
  for(const {t,index} of items)tracks.splice(index,0,t)
  const added=queue.filter(t=>!wasQueue.includes(t))
  queue=wasQueue.concat(added)
@@ -52,7 +54,7 @@ window.selectionTools=box=>{
  if(window.cloudLacks?.().length)run('Descarcă',list=>{endSelection();window.downloadSongs(list)})
  run('Editează',list=>window.editSongs(list))
  run('Favorite',list=>{for(const t of list)if(!t.like){t.like=true;save(t);publishTrack(t)}endSelection()})
- if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+(list.length===1?'o piesă':list.length+' piese')+' din bibliotecă?')){endSelection();removeTracks(list)}})
+ if(!window.castPlayer)run('Elimină',list=>window.askRemoval(list,'Elimini '+(list.length===1?'o piesă':list.length+' piese')+' din bibliotecă?').then(how=>{if(how){endSelection();removeTracks(list,how==='here')}}))
  button(box,'Gata',endSelection)
  queueMicrotask(mark)
  return true

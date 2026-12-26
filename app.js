@@ -127,8 +127,7 @@ function addRow(t,list){
  remove.onclick=()=>trackMenu(t,pick,()=>{
  if(window.castPlayer)return $('devices').click()
  if(tab===4&&activeList())return changeList(activeList(),t)
- if(!confirm('Elimini „'+t.name+'” din bibliotecă și din listele tale?'))return
- removeTracks([t])
+ window.askRemoval([t],'Elimini „'+t.name+'” din bibliotecă'+(userId?'?':' și din listele tale?')).then(how=>how&&removeTracks([t],how==='here'))
  })
  for(const b of r.querySelectorAll('button:not(.pick)'))b.title=b.ariaLabel
  $('rows').append(r)
@@ -256,7 +255,8 @@ const folderOf=new WeakMap()
 // One import at a time: two at once could add the same song twice.
 let importing=Promise.resolve()
 function importMusic(...x){return importing=importing.then(()=>importNow(...x))}
-async function importNow(files,links='',handle){
+async function importNow(files,links='',handle,place){
+ const chosen=!!place,used=new Set();let moved=0;place??=window.knownPlace?.()||(()=>'')
  let items=[],bad=0,lists=[],beside=[]
  function parse(text){
  let title=''
@@ -277,17 +277,19 @@ async function importNow(files,links='',handle){
  parse(lists.at(-1).lines.filter(x=>/^https:/i.test(x)).join('\n'));continue}
  if(/\.(lrc|cue)$/i.test(f.name)){beside.push(f);continue}
  if(!/\.(mp3|wav|m4a|aac|flac|ogg|opus|webm|aiff)$/i.test(f.name)&&!f.type.startsWith('audio/'))continue
- items.push({file:f,name:f.name.replace(/\.[^.]+$/,''),source:folderOf.get(f)||handle?.name||'Import local',id:'file:'+ (f.webkitRelativePath||f.name)+':'+f.size+':'+f.lastModified})
+ items.push({file:f,name:f.name.replace(/\.[^.]+$/,''),source:folderOf.get(f)||handle?.name||'Import local',id:'file:'+ (f.webkitRelativePath||f.name)+':'+f.size+':'+f.lastModified,...(window.dirOf?.(f)&&{dir:window.dirOf(f)})})
  }
  if(!items.length&&!lists.length&&!beside.length)throw Error('Alege fișiere audio sau linkuri HTTPS valide.')
  let added=[],date=Date.now(),twice=0;const twins=new Map()
  for(let item of items){
+ const shelf=item.file?place(item.file):window.shelfKit?.here()||'';used.add(shelf)
  // Same name, size and date in two folders may still be two songs: the content decides.
  const taken=tracks.find(t=>t.id===item.id),twin=item.file?await window.twinOf(item.file):taken
  if(!twin&&taken)item.id+=':'+crypto.randomUUID()
- if(twin){twice++;if(item.file){twins.set(item.file.name,twin);await window.giveFile?.(twin,item.file)}continue}
+ if(twin){twice++;if(item.file){twins.set(item.file.name,twin);await window.giveFile?.(twin,item.file)}if(chosen&&shelf&&!twin.shelf){const next={...twin,shelf,dir:item.dir||twin.dir};await write(twin.id,next);Object.assign(twin,next);publishTrack(twin);moved++}continue}
+ if(shelf)item.shelf=shelf
  Object.assign(item,{art:tracks.length%4,date:date--})
- item.key=crypto.randomUUID();await write(item.id,item);tracks.push(item);publishTrack(item);added.push(item)
+ const back=item.file&&backKey(item.name),old=back&&getData('t_'+back);item.key=back||crypto.randomUUID();if(old){item.like=!!old.like;if(!shelf&&old.shelf)item.shelf=old.shelf}await write(item.id,item);tracks.push(item);publishTrack(item);added.push(item)
  }
  tracks=[...added,...tracks.filter(t=>!added.includes(t))]
  for(const list of lists){
@@ -301,17 +303,18 @@ async function importNow(files,links='',handle){
  }
  if(handle)await keepFolder(handle)
  $('error').textContent='';$('urls').value='';$('modal').close();$('query').value='';window.resetCollection?.();tabs[0].click()
- if(a.paused&&added.length&&!getData('playback')){queue=tracks.slice();select(added[0],false)}else queue.push(...added)
+ if(a.paused&&added.length&&!getData('playback')){queue=tracks.slice();select(added[0],false)}else queue.push(...added.filter(t=>(t.shelf||'')===(current?.shelf||'')))
+ if(chosen&&window.shelfKit)window.shelfKit.choose(used.size===1?[...used][0]:'')
  if(added.length)navigator.storage?.persist?.().catch(()=>{})
  const matched=beside.length?await window.importBeside(beside):0;bad+=beside.length-matched
- message('Piese noi: '+added.length+(twice?' • Deja în bibliotecă: '+twice:'')+(matched?' • Versuri și capitole: '+matched:'')+(bad?' • Intrări omise: '+bad:''))
+ message('Piese noi: '+added.length+(twice?' • Deja în bibliotecă: '+twice:'')+(moved?' • Mutate: '+moved:'')+(matched?' • Versuri și capitole: '+matched:'')+(bad?' • Intrări omise: '+bad:''))
  }catch(e){$('error').textContent=e.message+' Verifică și spațiul local disponibil.';render()}
 }
 $('stream').onclick=()=>importMusic([],$('urls').value)
-for(let id of ['files','directory'])$(id).onchange=e=>{let files=[...e.target.files];e.target.value='';importMusic(files)}
+for(let id of ['files','directory'])$(id).onchange=e=>{let files=[...e.target.files];e.target.value='';if(id==='directory'&&files.length)window.whereTo(files).then(place=>place&&importMusic(files,'',undefined,place));else importMusic(files)}
 async function filesIn(h){
- const files=[],walk=async d=>{for await(const entry of d.values())if(entry.kind==='directory')await walk(entry);else{const f=await entry.getFile();folderOf.set(f,h.name);files.push(f)}}
- await walk(h);return files
+ const files=[],walk=async(d,path)=>{for await(const entry of d.values())if(entry.kind==='directory')await walk(entry,path+'/'+entry.name);else{const f=await entry.getFile();folderOf.set(f,h.name);window.placePath?.(f,path);files.push(f)}}
+ await walk(h,h.name);return files
 }
 // All known folders in one go. One that is gone or refused does not stop the others.
 async function refreshFolders(list=folders){
@@ -329,7 +332,8 @@ async function scan(h){
  try{
  if(!h)h=await showDirectoryPicker()
  if(await h.requestPermission({mode:'read'})!=='granted')throw Error()
- await importMusic(await filesIn(h),'',h)
+ const files=await filesIn(h),place=await window.whereTo(files);if(!place)return
+ await importMusic(files,'',h,place)
  }catch(e){if(e.name!=='AbortError')$('error').textContent='Nu am acces la folder. Alege fișierele individual.'}
 }
 $('folder').onclick=()=>window.showDirectoryPicker?scan():$('directory').click()

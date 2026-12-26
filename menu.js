@@ -12,14 +12,23 @@ const paths={
 }
 const icon=name=>'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>'
 const onOff=v=>v?'Pornit':'Oprit'
-// Open a page exactly at a section, unfolded, and point at it briefly.
-function at(page,section){
- show(page)
- if(!section)return
- const h=[...panel.querySelectorAll('h3,label,button,summary')].find(x=>x.textContent.startsWith(section)||x.textContent.startsWith(tr(section)));if(!h)return
- const fold=h.closest('details');if(fold)fold.open=true
- h.scrollIntoView({block:'center'});h.classList.add('pointed');setTimeout(()=>h.classList.remove('pointed'),1600)
+// Open a page with only the parts that belong to the chosen option, under its name.
+const is=(e,...t)=>t.some(x=>e.textContent.startsWith(x)||e.textContent.startsWith(tr(x)))
+// A section goes from its title to the next one; a setting, from its label over its explanations.
+function part(kids,...starts){
+ const out=[];for(const s of starts){
+  const i=kids.findIndex(e=>/^(H3|DETAILS)$/.test(e.tagName)&&is(e,s));if(i>=0){out.push(kids[i]);if(kids[i].tagName==='H3')for(let j=i+1;j<kids.length&&!/^(H3|DETAILS)$/.test(kids[j].tagName);j++)out.push(kids[j]);continue}
+  const k=kids.findIndex(e=>/^(LABEL|BUTTON)$/.test(e.tagName)&&is(e,s));if(k<0)continue;out.push(kids[k]);for(let j=k+1;j<kids.length&&kids[j].tagName==='P';j++)out.push(kids[j])
+ }return out
 }
+const without=(kids,...starts)=>{const no=new Set(part(kids,...starts));return kids.filter(e=>!no.has(e))}
+const at=(page,name,pick=k=>k)=>show(page,{name,pick,about:item(name)?.[2]})
+// The same for a window that is not a page: only one part of it, until it is closed.
+window.onlyIn=(dialog,e)=>{
+ const hid=[];for(let x=e;x!==dialog;x=x.parentElement)for(const y of x.parentElement.children)if(y!==x&&!y.hidden&&!y.matches('.line:first-child,script,style')){y.hidden=true;hid.push(y)}
+ dialog.addEventListener('close',()=>hid.forEach(y=>y.hidden=false),{once:true})
+}
+{const b=button($('stylesWindow'),'Reglajele spectrului',()=>{at('Aspect','Reglajele spectrului',k=>part(k,'Spectru'));$('stylesWindow').close()},'styleSettings')}
 // The next window opens first, so the page below is never uncovered under the finger.
 const leave=run=>()=>{run();close()}
 // One tap, one action: on phones a tap that closes a window may also reach what
@@ -40,87 +49,119 @@ const playing=()=>current?trackInfo(current).name:''
 // [icon, name, description, other words for search, action, state]
 const groups={
  'Ascultare':[
-  ['spark','Mixul meu','Spui ce vrei, din piesele tale','generator playlist automat ai inteligent dorinta atmosfera energie sport drum relaxare',()=>show('Mixul meu')],
-  ['moon','Temporizator','Oprește automat muzica','sleep temporizator noapte ora timer',leave(()=>openSleep()),()=>$('sleep').classList.contains('on')?$('sleepLabel').textContent:''],
-  ['queue','Urmează','Ordinea de redare','coada ordine salvare urmatoarea reordonare m3u',()=>at('Urmează'),()=>{const n=queue.length-queue.indexOf(current)-1;return n>0?n+(n===1?' piesă':' piese'):''}],
-  ['mark','Marcaje','Salvează momentele preferate','bookmark repetare bucla a-b sectiune',()=>at('Redare','Marcaje'),()=>{const n=current&&getData('marks_'+keyOf(current))?.length;return n?String(n):''}],
-  ['list','Capitole','Piesele dintr-un mix, găsite automat','mix cue tracklist detectare schimbare piesa sari sectiuni',()=>show('Capitole'),()=>current&&window.chaptersOf(current).length?String(window.chaptersOf(current).length):''],
-  ['text','Versuri','Textul piesei, sincronizat cu muzica','lyrics lrc karaoke cuvinte text',()=>show('Versuri'),()=>window.lyricsReady?.()?'Disponibile':''],
-  ['speed','Viteză și salturi','Viteza redării și salturi în piesă','tempo derulare inainte inapoi',()=>at('Redare','Viteză'),()=>String(cfg.speed).replace('.',',')+'×'],
-  ['car','Mod auto','Comenzi mari, ecran mereu activ','masina condus',()=>openCar()],
-  ['remote','Telecomandă','Controlează muzica de pe alt dispozitiv','telefon laptop calculator distanta comanda volum',()=>show('Telecomandă'),()=>window.remoteKit?.role?'Activă':''],
-  ['cast','Dispozitive','Boxe, căști, AirPlay, Google Cast','bluetooth televizor iesire',leave(()=>$('devices').click())]
+  ['spark','Mixul meu','Scrii ce ai chef să asculți și primești o listă din piesele tale','generator playlist automat ai inteligent dorinta atmosfera energie sport drum relaxare',()=>show('Mixul meu')],
+  ['moon','Temporizator','Muzica se oprește singură, de exemplu când adormi','sleep temporizator noapte ora timer',leave(()=>openSleep()),()=>$('sleep').classList.contains('on')?$('sleepLabel').textContent:''],
+  ['queue','Urmează','Vezi și schimbi ordinea pieselor care vin','coada ordine salvare urmatoarea reordonare m3u',()=>at('Urmează','Urmează'),()=>{const n=queue.length-queue.indexOf(current)-1;return n>0?n+(n===1?' piesă':' piese'):''}],
+  ['mark','Marcaje','Reții un moment din piesă și revii la el cu o atingere','bookmark repetare bucla a-b sectiune',()=>at('Redare','Marcaje',k=>without(part(k,'Marcaje'),'Mod auto')),()=>{const n=current&&getData('marks_'+keyOf(current))?.length;return n?String(n):''}],
+  ['list','Capitole','Într-un mix lung, găsești fiecare piesă și sari la ea','mix cue tracklist detectare schimbare piesa sari sectiuni',()=>show('Capitole'),()=>current&&window.chaptersOf(current).length?String(window.chaptersOf(current).length):''],
+  ['text','Versuri','Textul piesei, în ritmul muzicii','lyrics lrc karaoke cuvinte text',()=>show('Versuri'),()=>window.lyricsReady?.()?'Disponibile':''],
+  ['speed','Viteză și salturi','Redai mai încet sau mai repede, ori sari câteva secunde','tempo derulare inainte inapoi',()=>at('Redare','Viteză și salturi',k=>[...part(k,'Viteză'),...k.filter(e=>e.className==='jumps')]),()=>String(cfg.speed).replace('.',',')+'×'],
+  ['car','Mod auto','Butoane mari, ușor de folosit în mașină','masina condus',()=>openCar()],
+  ['remote','Telecomandă','Telefonul controlează muzica de pe laptop, sau invers','telefon laptop calculator distanta comanda volum',()=>show('Telecomandă'),()=>window.remoteKit?.role?'Activă':''],
+  ['cast','Dispozitive','Trimiți sunetul la boxe, căști sau televizor','bluetooth televizor iesire',leave(()=>$('devices').click())]
  ],
  'Sunet':[
-  ['spark','Sunet inteligent','Reglaj propus pentru fiecare piesă','ai automat egalizare adaptiv corectare echilibru',()=>show('Sunet inteligent'),()=>cfg.smart?'Pornit':''],
-  ['eq','Egalizator','Profiluri, benzi, bas, căști','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
-  ['level','Restabilește sunetul','Repornește audio, cu efectele păstrate','sunet mut repara volum silentios',leave(()=>window.repairSound())],
-  ['star','Calitatea piesei','Analiză și comparație cu originalul','lufs flac mp3 inalte bitrate',()=>at('Calitate')],
-  ['head','Calibrare pentru căști','Sunet personalizat în 6 pași','casti boxa personalizat test',()=>at('Calitate','Calibrare'),()=>cfg.tuning],
-  ['level','Volum uniform','Volum constant de la o piesă la alta','uniformizare replaygain normalizare',()=>at('Sunet','Uniformizare'),()=>onOff(cfg.auto)],
-  ['cast','Profil pentru fiecare ieșire','Profiluri proprii pentru căști, boxe sau mașină','dispozitiv bluetooth automat difuzor casti',leave(()=>{$('sound').click();window.wholeEqualizer();$('perOutput').hidden?message('Browserul de pe acest dispozitiv nu indică ieșirea audio. Alege profilul manual.'):$('perOutput').scrollIntoView({block:'center'})})],
-  ['wave','Sunet avansat','Volum, bas, stereo, balans, tranziții','preamplificare profil',()=>at('Sunet')],
-  ['blend','Tranziții','Trecere lină între piese','crossfade gapless pornire lina',()=>at('Sunet','Tranziții'),()=>cfg.overlap?cfg.overlap+' s':'']
+  ['spark','Sunet inteligent','Unda ascultă piesa și îi echilibrează sunetul','ai automat egalizare adaptiv corectare echilibru',()=>show('Sunet inteligent'),()=>cfg.smart?'Pornit':''],
+  ['eq','Egalizator','Mai mult bas, voci mai clare sau un profil gata făcut','bas inalte rock voce difuzor casti spatiu crossfeed intensitate profil 10 benzi',leave(()=>$('sound').click()),()=>$('profile').textContent],
+  ['level','Restabilește sunetul','Dacă nu se aude, repornește sunetul fără să pierzi setările','sunet mut repara volum silentios',leave(()=>window.repairSound())],
+  ['star','Calitatea piesei','Afli cât de bun este fișierul și asculți diferența','lufs flac mp3 inalte bitrate',()=>at('Calitate','Calitatea piesei',k=>without(k,'Calibrare pentru căști'))],
+  ['head','Calibrare pentru căști','Alegi de șase ori ce sună mai bine, iar Unda reține','casti boxa personalizat test',()=>at('Calitate','Calibrare pentru căști',k=>part(k,'Calibrare pentru căști')),()=>cfg.tuning],
+  ['level','Volum uniform','Toate piesele se aud la fel de tare','uniformizare replaygain normalizare',()=>at('Sunet','Volum uniform',k=>part(k,'Uniformizare automată')),()=>onOff(cfg.auto)],
+  ['cast','Profil pentru fiecare ieșire','Un sunet pentru căști, altul pentru boxe sau mașină','dispozitiv bluetooth automat difuzor casti',leave(()=>{$('sound').click();window.wholeEqualizer();$('perOutput').hidden?message('Browserul de pe acest dispozitiv nu indică ieșirea audio. Alege profilul manual.'):window.onlyIn($('settings'),$('perOutput'))})],
+  ['wave','Sunet avansat','Balans, stereo, amplificare și traseul sunetului','preamplificare profil',()=>at('Sunet','Sunet avansat')],
+  ['blend','Tranziții','O piesă se leagă lin de următoarea, fără pauză','crossfade gapless pornire lina',()=>at('Sunet','Tranziții',k=>part(k,'Tranziții locale')),()=>cfg.overlap?cfg.overlap+' s':'']
  ],
  'Bibliotecă':[
-  ['plus','Adaugă muzică','Fișiere, foldere sau linkuri','import incarca',leave(()=>$('add').click())],
-  ['search','Caută melodii','Muzică liberă de la artiști independenți, prin Audius','audius online streaming gratuit descopera nou cauta piese artisti',()=>show('Caută melodii')],
+  ['plus','Adaugă muzică','Alegi fișiere, un folder sau linkuri','import incarca',leave(()=>$('add').click())],
+  ['search','Caută melodii','Muzică gratuită de la artiști independenți','audius online streaming gratuit descopera nou cauta piese artisti',()=>show('Caută melodii')],
   ['cloud','Muzică din cloud',window.cloudNames?.()+', cu redare directă','google drive dropbox icloud onedrive online streaming nor',()=>show('Muzică din cloud')],
-  ['sort','Sortare și filtre','Artiști, albume, genuri, duplicate','organizare colectii top neascultate lossless',()=>at('Bibliotecă'),()=>collectionLabel()],
-  ['list','Foldere','Folderele importate, actualizate împreună','director sincronizare reimport actualizare calculator',()=>show('Foldere'),()=>folders.length?String(folders.length):''],
-  ['queue','Duplicate','O piesă, o singură dată','dubluri dublate duplicari identice curata',()=>show('Duplicate')],
-  ['delete','Golește biblioteca','Elimină toate piesele, cu posibilitate de anulare','elimina sterge lista tot toate piesele goleste curata reset',leave(()=>window.clearLibrary())],
-  ['check','Selectează mai multe','Acțiuni pentru mai multe piese','multiplu',()=>{at('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>[...b.childNodes].some(n=>/^(Selectează|Select )/.test(n.data||''))).click()}],
-  ['theme','Editează piesele','Artist, album, gen, an și copertă, la mai multe deodată','taguri etichete metadata modifica redenumeste selectie grup tag',()=>show('Editează piesele')],
-  ['near','Piese asemănătoare','După cum sună piesa curentă','similar radio recomandari la fel',()=>window.openSimilar(current)],
-  ['send','Transfer între dispozitive','Piese și liste, direct prin Wi‑Fi','playlist trimite primeste telefon calculator qr airdrop sincronizare nou wifi',()=>show('Transfer între dispozitive'),()=>window.transferKit?.view==='ready'?'Conectat':''],
-  ['image','Coperți lipsă','Imagini din arhive libere, pentru piesele fără copertă','coperta album poza imagine artwork musicbrainz cauta',()=>show('Coperți lipsă')],
-  ['text','Detalii lipsă','Album, an și gen, din arhiva liberă MusicBrainz','taguri etichete metadata completare automata musicbrainz cauta informatii',()=>show('Detalii lipsă')],
-  ['save','Backup','Salvează și restaurează biblioteca','restaurare copie export telefon nou',()=>at('Backup')]
+  ['sort','Sortare și filtre','Alegi ordinea și ce piese se văd','organizare colectii top neascultate lossless',()=>at('Bibliotecă','Sortare și filtre',k=>without(k,'Duplicate','Golește biblioteca')),()=>collectionLabel()],
+  ['list','Foldere','Actualizezi folderele și alegi ce stă separat','director sincronizare reimport actualizare calculator',()=>show('Foldere'),()=>folders.length?String(folders.length):''],
+  ['queue','Duplicate','Găsești piesele care apar de două ori','dubluri dublate duplicari identice curata',()=>show('Duplicate')],
+  ['delete','Golește biblioteca','Scoți toate piesele din Unda; fișierele tale rămân','elimina sterge lista tot toate piesele goleste curata reset',leave(()=>window.clearLibrary())],
+  ['check','Selectează mai multe','Bifezi mai multe piese și le muți, le editezi sau le elimini','multiplu',()=>{show('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>[...b.childNodes].some(n=>/^(Selectează|Select )/.test(n.data||''))).click()}],
+  ['theme','Editează piesele','Corectezi titlul, artistul, albumul sau coperta','taguri etichete metadata modifica redenumeste selectie grup tag',()=>show('Editează piesele')],
+  ['near','Piese asemănătoare','Piese din biblioteca ta care sună ca aceasta','similar radio recomandari la fel',()=>window.openSimilar(current)],
+  ['send','Transfer între dispozitive','Trimiți piese de pe telefon pe laptop, sau invers','playlist trimite primeste telefon calculator qr airdrop sincronizare nou wifi',()=>show('Transfer între dispozitive'),()=>window.transferKit?.view==='ready'?'Conectat':''],
+  ['image','Coperți lipsă','Unda caută imaginile albumelor','coperta album poza imagine artwork musicbrainz cauta',()=>show('Coperți lipsă')],
+  ['text','Detalii lipsă','Unda completează albumul, anul și genul','taguri etichete metadata completare automata musicbrainz cauta informatii',()=>show('Detalii lipsă')],
+  ['save','Backup','Salvezi tot ce ai în Unda și poți reveni oricând','restaurare copie export telefon nou',()=>at('Backup','Backup')]
  ],
  'Aplicație':[
-  ['theme','Teme și culori','Paletă, negru OLED, mod nocturn','aspect ambient lumina',()=>at('Aspect'),()=>cfg.theme],
-  ['text','Limba','Română, engleză','language english engleza romana limba',()=>at('Aspect','Limba'),()=>undaLang.now==='en'?'English':'Română'],
-  ['wave','Modele de spectru','15 modele, cu previzualizare','stil vizualizare animatie vu led cascada particule stereo',leave(()=>window.openStyles()),()=>cfg.style],
-  ['chart','Statistici și istoric','Timp de ascultare, artiști și piese preferate','top preferate recente',()=>at('Statistici')],
-  ['star','Rezumatul anului','Piesele și artiștii tăi, cu imagine de distribuit','wrapped recap an top recapitulare',()=>show('Rezumatul anului')],
-  ['awake','Ecran și repaus','Menține ecranul activ în timpul redării','laptop calculator sleep adoarme',()=>at('Redare','Ecran și repaus'),()=>onOff(cfg.awake)],
-  ['lock','Ascultare privată','Fără înregistrare în istoric','incognito',()=>at('Redare','Ascultare privată'),()=>onOff(cfg.private)],
-  ['grid','Scurtături','Butoane pentru Acasă și Player','personalizare butoane favorite fixare',()=>show('Scurtături')],
-  ['person','Cont','Sincronizare opțională','login',leave(()=>$('account').click())]
+  ['theme','Teme și culori','Culoarea aplicației, fundal negru, mod de noapte','aspect ambient lumina',()=>at('Aspect','Teme și culori',k=>without(k,'Limba aplicației','Spectru')),()=>cfg.theme],
+  ['text','Limba','Română sau engleză','language english engleza romana limba',()=>at('Aspect','Limba',k=>part(k,'Limba aplicației')),()=>undaLang.now==='en'?'English':'Română'],
+  ['wave','Modele de spectru','Animația care se mișcă după muzică','stil vizualizare animatie vu led cascada particule stereo',leave(()=>window.openStyles()),()=>cfg.style],
+  ['chart','Statistici și istoric','Cât ai ascultat, ce artiști și ce piese','top preferate recente',()=>at('Statistici','Statistici și istoric')],
+  ['star','Rezumatul anului','Anul tău în muzică, într-o imagine de distribuit','wrapped recap an top recapitulare',()=>show('Rezumatul anului')],
+  ['awake','Ecran și repaus','Ecranul rămâne aprins cât timp se redă muzica','laptop calculator sleep adoarme',()=>at('Redare','Ecran și repaus',k=>part(k,'Ecran și repaus')),()=>onOff(cfg.awake)],
+  ['lock','Ascultare privată','Ce asculți acum nu apare în istoric','incognito',()=>at('Redare','Ascultare privată',k=>part(k,'Ascultare privată')),()=>onOff(cfg.private)],
+  ['grid','Scurtături','Alegi butoanele de pe Acasă și din Player','personalizare butoane favorite fixare',()=>show('Scurtături')],
+  ['person','Cont','Listele și favoritele tale, pe toate dispozitivele','login',leave(()=>$('account').click())]
  ]
 }
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 // The functions of the simple view. The others appear by search or with one tap.
 const basic=['Mixul meu','Temporizator','Urmează','Mod auto','Dispozitive','Egalizator','Restabilește sunetul','Adaugă muzică','Backup','Teme și culori','Cont']
 if(!window.cloudOffered?.())groups['Bibliotecă']=groups['Bibliotecă'].filter(i=>i[1]!=='Muzică din cloud')
-const all=Object.values(groups).flat(),level=window.undaLevel
+const all=Object.values(groups).flat(),level=window.undaLevel,item=name=>all.find(i=>i[1]===name)
+// What people want to do, each with a few functions. The last list holds the finer settings.
+const kinds=[
+ ['spark','Ascultă','Mixuri, muzică nouă, oprire automată',['Mixul meu','Caută melodii','Urmează','Piese asemănătoare','Temporizator','Mod auto']],
+ ['eq','Sunet mai bun','Bas, voci clare, volum egal',['Egalizator','Sunet inteligent','Volum uniform','Tranziții','Restabilește sunetul'],['Calibrare pentru căști','Profil pentru fiecare ieșire','Calitatea piesei','Sunet avansat']],
+ ['text','Piesa curentă','Versuri, capitole, viteză',['Versuri','Capitole','Marcaje','Viteză și salturi']],
+ ['plus','Muzica mea','Adaugă, foldere, copie de siguranță',['Adaugă muzică','Muzică din cloud','Foldere','Sortare și filtre','Selectează mai multe','Backup']],
+ ['check','Ordine în bibliotecă','Duplicate, coperți, titluri',['Duplicate','Coperți lipsă','Detalii lipsă','Editează piesele','Golește biblioteca']],
+ ['cast','Alte dispozitive','Boxe, telecomandă, transfer',['Dispozitive','Telecomandă','Transfer între dispozitive']],
+ ['chart','Ascultările mele','Statistici, istoric, rezumat',['Statistici și istoric','Rezumatul anului','Ascultare privată']],
+ ['theme','Aspect și setări','Culori, limbă, cont',['Teme și culori','Modele de spectru','Limba','Ecran și repaus','Scurtături','Cont']]
+].map(([ico,name,text,main,fine=[]])=>({ico,name,text,main:main.map(item).filter(Boolean),fine:fine.map(item).filter(Boolean)}))
+// How often each function was opened here, for the row at the top.
+const used=()=>{try{const x=JSON.parse(localStorage.undaUsed||'{}');return x&&typeof x==='object'?x:{}}catch{return {}}}
+const often=()=>{const u=used();return all.filter(i=>u[i[1]]>1).sort((x,y)=>u[y[1]]-u[x[1]]).slice(0,4)}
+let trail=null
+const start=(i,kind=null)=>()=>{trail=kind;const u=used();u[i[1]]=(u[i[1]]||0)+1;try{localStorage.undaUsed=JSON.stringify(u)}catch{}i[4]()}
+function entry(box,i,kind){
+ const [ico,label,text,,,state]=i,b=button(box,'',start(i,kind),'menuItem');b.innerHTML=icon(ico)+'<span><b></b><small></small></span><em></em>'
+ b.querySelector('b').textContent=label;b.querySelector('small').textContent=text;b.querySelector('em').textContent=state?.()||''
+}
+function tiles(box){
+ const top=often();if(top.length>1){el('h3','Folosite des',box);const row=el('div','',box,'menuOften');for(const i of top)button(row,'',start(i)).innerHTML=icon(i[0])+'<span>'+(short[i[1]]||i[1])+'</span>'}
+ if(top.length>1)el('h3','Ce vrei să faci?',box)
+ const grid=el('div','',box,'menuTiles');for(const k of kinds){const b=button(grid,'',()=>openKind(k),'menuTile');b.innerHTML=icon(k.ico)+'<b></b><small></small>';b.querySelector('b').textContent=k.name;b.querySelector('small').textContent=k.text}
+ button(box,'Toate funcțiile · '+all.length,()=>show('Toate funcțiile')).id='menuAll'
+}
+let kind=kinds[0]
+const openKind=k=>{kind=k;show('Funcții',{name:k.name,pick:x=>x})}
+views['Funcții']=()=>{
+ const list=el('div','',panel,'menuList');for(const i of kind.main)entry(list,i,kind)
+ if(kind.fine.length){el('h3','Reglaje fine',list);for(const i of kind.fine)entry(list,i,kind)}
+}
+views['Toate funcțiile']=()=>{const list=el('div','',panel,'menuList');for(const k of kinds){el('h3',k.name,list);for(const i of [...k.main,...k.fine])entry(list,i)}}
 function levelSwitch(){
  const box=el('div','',panel,'levels');if(level.simple)el('p','Funcțiile esențiale, la îndemână. Pe celelalte le găsești prin căutare.',panel,'levelInfo');box.setAttribute('role','group');box.ariaLabel='Modul de afișare'
  for(const [id,label] of [['simple','Esențial'],['full','Avansat']])button(box,label,()=>{if(id===(level.simple?'simple':'full'))return;level.set(id);show('Meniu');panel.querySelector('.levels [aria-pressed=true]').focus()}).setAttribute('aria-pressed',String(level.simple===(id==='simple')))
 }
 views['Meniu']=()=>{
- levelSwitch();let whole=!level.simple
- const find=el('input','');find.type='search';find.placeholder='Caută o funcție';find.ariaLabel='Caută o funcție';find.id='menuSearch'
+ trail=null;levelSwitch();let whole=!level.simple
+ const find=el('input','');find.type='search';find.placeholder='Caută: somn, bas, versuri…';find.ariaLabel='Caută o funcție';find.id='menuSearch'
  const list=el('div','',panel,'menuList')
  function draw(){
   const words=plain(find.value).split(/\s+/).filter(Boolean);list.replaceChildren()
-  for(const [name,items] of Object.entries(groups)){
-   const hits=items.filter(i=>(whole||words.length||basic.includes(i[1]))&&words.every(w=>plain(i.slice(1,4).join(' ')+' '+name+' '+tr(i[1])+' '+tr(i[2])).includes(w)));if(!hits.length)continue
-   el('h3',name,list)
-   for(const [ico,label,text,,run,state] of hits){
-    const b=button(list,'',run,'menuItem');b.innerHTML=icon(ico)+'<span><b></b><small></small></span><em></em>'
-    b.querySelector('b').textContent=label;b.querySelector('small').textContent=text;b.querySelector('em').textContent=state?.()||''
-   }
+  if(!words.length){
+   if(whole)return tiles(list)
+   for(const name of basic)entry(list,item(name))
+   button(list,'Mai multe funcții',()=>{whole=true;draw();list.querySelector('button').focus({preventScroll:true})},'accent').id='menuMore';return
   }
-  if(!whole&&!words.length)button(list,'Toate funcțiile · încă '+(all.length-basic.length),()=>{whole=true;draw();list.querySelector('button').focus({preventScroll:true})},'accent').id='menuAll'
+  for(const k of kinds)for(const i of [...k.main,...k.fine])if(words.every(w=>plain(i.slice(1,4).join(' ')+' '+k.name+' '+tr(i[1])+' '+tr(i[2])).includes(w)))entry(list,i)
   if(!list.children.length)el('p','Nicio funcție găsită. Încearcă alt cuvânt.',list)
  }
- find.oninput=draw;find.onkeydown=e=>{if(e.key==='Enter')list.querySelector('button')?.click()};draw()
+ find.oninput=draw;find.onkeydown=e=>{if(e.key==='Enter')list.querySelector('.menuItem')?.click()};draw()
 }
 window.openMenu=()=>show('Meniu')
 $('goMenu').onclick=$('menuTop').onclick=$('coverMenu').onclick=window.openMenu
-$('studioBack').onclick=window.openMenu
+// Back to where the function was chosen from.
+$('studioBack').onclick=()=>trail&&window.studioPage!=='Funcții'?openKind(trail):window.openMenu()
+$('studio').addEventListener('close',()=>{trail=null})
 
 // Frequent actions, visible in the player and on Home. The user can choose them.
 const short={'Temporizator':'Timer','Sunet inteligent':'Reglaj','Piese asemănătoare':'Similare','Transfer între dispozitive':'Transfer','Muzică din cloud':'Cloud','Coperți lipsă':'Coperți','Detalii lipsă':'Detalii','Editează piesele':'Editare','Rezumatul anului':'Rezumat','Viteză și salturi':'Viteză','Calitatea piesei':'Calitate','Calibrare pentru căști':'Calibrare','Volum uniform':'Volum','Profil pentru fiecare ieșire':'Ieșiri','Sunet avansat':'Sunet','Adaugă muzică':'Adaugă','Sortare și filtre':'Sortare','Selectează mai multe':'Selecție','Teme și culori':'Teme','Modele de spectru':'Spectru','Statistici și istoric':'Statistici','Ecran și repaus':'Ecran','Ascultare privată':'Privat'}

@@ -54,13 +54,25 @@ function placeFocus(was){
  const now=document.activeElement;if(was===null||!dialog.contains(now)||now===dialog||!now.offsetParent){const again=was&&[...panel.querySelectorAll('button,summary,select')].find(e=>nameOf(e)===was&&e.offsetParent&&!e.disabled);(again||$('studioHeading')).focus({preventScroll:true})}
 }
 $('studioHeading').tabIndex=-1
-function show(name='Redare'){
+// From the menu, a page shows only what was asked for; „only” holds which parts stay.
+let only=null
+function narrow(){
+ panel.classList.remove('solo')
+ if(!only)return
+ const keep=new Set(only.pick([...panel.children]));if(!keep.size)return
+ for(const e of panel.children)e.hidden=!keep.has(e)
+ const first=[...panel.children].find(e=>!e.hidden);if(first?.tagName==='DETAILS'&&keep.size===1)first.open=true;panel.classList.toggle('solo',first?.tagName==='DETAILS'&&keep.size===1)
+ $('studioHeading').textContent=only.name;$('studioTabs').hidden=true;if(first?.tagName==='H3'&&first.textContent===only.name)first.hidden=true
+ if(only.about){const p=el('p',only.about,panel,'about');panel.prepend(p)}
+}
+function show(name='Redare',part){
+ only=part?{...part,page:name}:dialog.open&&only?.page===name?only:null
  const held=document.activeElement,was=!dialog.open?null:window.studioPage===name&&panel.contains(held)?nameOf(held):''
  if(!dialog.open)dialog.showModal()
  $('studioTabs').replaceChildren();panel.replaceChildren();notify('')
  for(const page of pages)act(page,()=>show(page),$('studioTabs')).classList.toggle('on',name===page)
  window.studioPage=name;$('studioHeading').textContent=name;$('studioBack').hidden=name==='Meniu';$('studioTabs').hidden=!pages.includes(name)||window.undaLevel.simple
- views[name]();foldSections()
+ views[name]();foldSections();narrow()
  $('studioTabs').querySelector('.on')?.scrollIntoView({block:'nearest',inline:'center'})
  dialog.scrollTop=0;placeFocus(was)
 }
@@ -99,6 +111,7 @@ function rows(q){
   })
  }
  if(tab!==0)return list
+ list=window.onShelf?.(list)??list
  if(group)list=list.filter(t=>(meta(t)[group]||'Necunoscut')===groupValue)
  const dup=t=>fold(meta(t).name.trim()),seen=new Set(),dups=new Set()
  if(filter===filters[4])for(const t of tracks){if(seen.has(dup(t)))dups.add(dup(t));seen.add(dup(t))}
@@ -173,29 +186,50 @@ window.editTags=t=>{
  note('Fișierul original rămâne intact. Redări înregistrate: '+(stat(t).plays||0))
 }
 function newList(name,items){if(name.trim()&&items.length)put('p_'+crypto.randomUUID(),{name:name.trim(),keys:items.map(keyOf)})}
+// What plays next: touch a song to play it, drag it by its handle to move it. A touch on the
+// handle, or the arrow keys, move it without dragging.
+let lineShown=60,lineOpen=null
 function lineup(){
  if(window.castPlayer){note('Oprește Google Cast pentru a schimba lista.');return}
- const rest=queue.slice(queue.indexOf(current)+1)
- title(rest.length?'Piese care urmează · '+rest.length:'Nu urmează nicio piesă')
- note('Durată cunoscută: '+fmt(rest.reduce((s,t)=>s+meta(t).duration,0)))
- function changed(){resetShuffle();remember(false);render();show('Urmează')}
- function shift(i,j){if(j<=queue.indexOf(current)||j>=queue.length)return;queue.splice(j,0,...queue.splice(i,1));changed()}
- let drag
- for(const t of rest){
-  const i=queue.indexOf(t),row=el('div','',panel,'qrow');row.draggable=true
-  row.ondragstart=e=>{drag=i;e.dataTransfer.setData('text/plain',String(i))}
-  row.ondragover=e=>e.preventDefault()
-  row.ondrop=e=>{e.preventDefault();if(Number.isInteger(drag)&&drag!==i)shift(drag,i)}
-  el('span',meta(t).name,row)
-  act('↑',()=>shift(i,i-1),row).ariaLabel='Mută sus'
-  act('↓',()=>shift(i,i+1),row).ariaLabel='Mută jos'
-  act('×',()=>{queue.splice(i,1);changed()},row).ariaLabel='Elimină din listă'
+ const from=queue.indexOf(current)+1,rest=queue.slice(from),length=rest.reduce((s,t)=>s+meta(t).duration,0),timeText=n=>n<3600?fmt(n):Math.floor(n/3600)+' h '+Math.floor(n%3600/60)+' min'
+ function changed(focus){const top=dialog.scrollTop;resetShuffle();remember(false);render();show('Urmează');dialog.scrollTop=top;if(focus)[...panel.querySelectorAll('.lineGrip')].find(b=>b.track===focus)?.focus({preventScroll:true})}
+ function shift(i,j,t){j=Math.max(from,Math.min(queue.length-1,j));if(i===j)return;queue.splice(j,0,...queue.splice(i,1));changed(t)}
+ const fill=(t,row,cb)=>{const b=button(row,'',cb,'pick');b.innerHTML='<img alt=""><span class=title><b></b><small></small></span><time hidden></time>';paintTrack(t,b);const m=meta(t);b.querySelector('small').textContent=[missing(t)?'Reconectează':m.artist,m.duration&&fmt(m.duration)].filter(Boolean).join(' · ');return b}
+ if(current){title('Acum');fill(current,el('div','',panel,'lineRow lineNow'),()=>a.paused?resume():a.pause())}
+ title(rest.length?'Urmează · '+rest.length:'Nu urmează nicio piesă')
+ if(rest.length&&length)note('Durată: '+timeText(length))
+ const list=el('div','',panel,'lineList')
+ for(const t of rest.slice(0,lineShown)){
+  const i=queue.indexOf(t),row=el('div','',list,'lineRow'),name=meta(t).name
+  fill(t,row,()=>{if(missing(t))return reconnect(t);select(t);show('Urmează')})
+  const off=act('×',()=>{queue.splice(i,1);changed()},row);off.className='lineOff';off.ariaLabel='Elimină din listă: '+name
+  const grip=act('',()=>{lineOpen=lineOpen===t?null:t;const top=dialog.scrollTop;show('Urmează');dialog.scrollTop=top},row);grip.className='lineGrip';grip.track=t;grip.ariaLabel='Mută: '+name;grip.setAttribute('aria-expanded',String(lineOpen===t));grip.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 9h14M5 15h14"/></svg>'
+  grip.onkeydown=e=>{const n={ArrowUp:-1,ArrowDown:1}[e.key];if(n){e.preventDefault();shift(i,i+n,t)}}
+  if(lineOpen===t){const more=el('div','',list,'lineMore');act('Redă următoarea',()=>{lineOpen=null;shift(i,from,t)},more).disabled=i===from;act('Mută sus',()=>shift(i,i-1,t),more).disabled=i===from;act('Mută jos',()=>shift(i,i+1,t),more).disabled=i===queue.length-1}
+  grip.onpointerdown=e=>{
+   if(e.button||!e.isPrimary)return
+   const rows=[...list.querySelectorAll('.lineRow')],at=rows.indexOf(row),high=row.offsetHeight,y=e.clientY,scroll=dialog.scrollTop;let to=at,going=false,last=y,frame=0
+   grip.setPointerCapture(e.pointerId)
+   const place=()=>{const d=last-y+dialog.scrollTop-scroll;to=Math.max(0,Math.min(rows.length-1,at+Math.round(d/high)));row.style.transform='translateY('+d+'px)';rows.forEach((r,k)=>{if(r!==row)r.style.transform=k>at&&k<=to?'translateY(-'+high+'px)':k<at&&k>=to?'translateY('+high+'px)':''})}
+   // Near an edge the list moves by itself.
+   const roll=()=>{const r=dialog.getBoundingClientRect(),n=last<r.top+90?-7:last>r.bottom-70?7:0;if(n){dialog.scrollTop+=n;place()}frame=requestAnimationFrame(roll)}
+   const move=e=>{last=e.clientY;if(!going){if(Math.abs(last-y)<6)return;going=true;lineOpen=null;list.querySelector('.lineMore')?.remove();list.classList.add('moving');row.classList.add('held');roll()}place()}
+   const end=e=>{
+    grip.onpointermove=grip.onpointerup=grip.onpointercancel=null;cancelAnimationFrame(frame);if(!going)return
+    grip.addEventListener('click',e=>{e.stopImmediatePropagation();e.preventDefault()},{once:true,capture:true})
+    list.classList.remove('moving');row.classList.remove('held');for(const r of rows)r.style.transform='';if(e.type==='pointerup'&&to!==at)shift(i,i+to-at)
+   }
+   grip.onpointermove=move;grip.onpointerup=grip.onpointercancel=end
+  }
  }
- act('Golește lista',()=>{queue=queue.slice(0,queue.indexOf(current)+1);changed()})
+ if(rest.length>lineShown)act('Afișează mai multe · '+(rest.length-lineShown),()=>{lineShown+=200;const top=dialog.scrollTop;show('Urmează');dialog.scrollTop=top}).className='accent'
+ if(!queue.length)return
+ title('Salvează ca listă')
  const name=field('Numele listei','Lista mea')
  act('Salvează în listele mele',()=>{if(!name.value.trim()||!queue.length)return;newList(name.value,queue);render();notify('Lista a fost salvată.')})
  act('Exportă M3U',()=>download('Unda.m3u','#EXTM3U\n'+queue.map(t=>'#EXTINF:'+Math.round(meta(t).duration)+','+meta(t).name.replace(/[\r\n]/g,' ')+'\n'+(t.file?.name||t.src||t.name)).join('\n')))
  note('M3U conține nume de fișiere și linkuri complete. Păstrează-l privat.')
+ if(rest.length)act('Golește lista',()=>{queue=queue.slice(0,from);changed()}).className='danger'
 }
 let startA,endB,sleep=0,sleepEnd=false,timer
 function cancelTimer(){clearTimeout(timer);sleep=0;sleepEnd=false;window.sleepChanged?.()}
@@ -269,7 +303,7 @@ function playTools(){
   const name=field('Denumire','')
   act('Adaugă marcaj',()=>{if(t!==current)return;put(key,[...marks,{at:a.currentTime,name:name.value.trim()||'Marcaj'}].sort((a,b)=>a.at-b.at));show('Redare')})
   marks.forEach((m,i)=>{
-   const row=el('div','',panel,'qrow')
+   const row=el('div','',panel,'qrow markRow')
    act(fmt(m.at)+' · '+m.name,()=>{if(t===current)seekTo(m.at);close()},row)
    act('×',()=>{put(key,marks.filter((_,k)=>k!==i));show('Redare')},row).ariaLabel='Șterge marcaj'
   })
@@ -585,7 +619,7 @@ function backup(){
   const parts=[],items=tracks.map(t=>{
    const key=keyOf(t),f=include.checked&&t.file
    if(f)parts.push(f)
-   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),cloud:t.cloud,open:t.open,size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
+   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),cloud:t.cloud,open:t.open,shelf:t.shelf,dir:t.dir,size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
   })
   const lists=playlists().map(id=>({id,...getData(id)}))
   const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{},years:window.yearsToSave?.()},playback:getData('playback'),settings:{...window.undaLevel.record(),studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
@@ -593,7 +627,7 @@ function backup(){
  })
  title('Restaurare')
  note('Adaugă piesele și listele lipsă. Progresul existent are prioritate.')
- const input=el('input','');input.type='file';input.ariaLabel='Restaurare';input.accept='.unda'
+ const input=el('input','');input.type='file';input.hidden=true;input.ariaLabel='Restaurare';input.accept='.unda';act('Alege fișierul de backup',()=>input.click())
  input.onchange=async()=>{
   const file=input.files[0];if(!file)return
   let started=false
@@ -614,7 +648,7 @@ function backup(){
     if(typeof x.meta?.cover==='string'&&x.meta.cover.startsWith('data:image/jpeg;base64,'))meta.cover=x.meta.cover
     const f=size?new File([file.slice(pos,pos+size)],filename,{type,lastModified:date}):undefined
     pos+=size
-    return {key,f,marks,chapters,lyrics,tone,cloud:window.cloudOf?.(x.cloud)||undefined,open:window.openOf?.(x.open)||undefined,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
+    return {key,f,marks,chapters,lyrics,tone,cloud:window.cloudOf?.(x.cloud)||undefined,open:window.openOf?.(x.open)||undefined,...(window.shelfKit.clean(x.shelf)&&{shelf:window.shelfKit.clean(x.shelf)}),...(typeof x.dir==='string'&&x.dir&&{dir:x.dir.slice(0,300)}),stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
    })
    if(pos!==file.size-12||lists.some(p=>!/^p_[a-f0-9-]{36}$/.test(p.id)||typeof p.name!=='string'||!Array.isArray(p.keys)||!p.keys.every(valid)))throw Error()
    if(playback&&(![playback.queue,playback.recent].every(v=>Array.isArray(v)&&v.every(valid))||!Number.isFinite(playback.seconds)||(playback.track&&!valid(playback.track))))throw Error()
@@ -623,6 +657,7 @@ function backup(){
     let t=findTrack(key)
     if(!t&&key.startsWith('demo'))continue
     const twin=!t&&f&&await window.twinOf(f);if(twin){moved.set(key,keyOf(twin));if(data.like&&!twin.like){twin.like=true;await write(twin.id,twin);publishTrack(twin)}continue}
+    comeBack(key)
     const next=t?{...t,like:t.like||data.like,meta:t.meta||data.meta}:{...data,id:'remote:'+key,key,date:Date.now(),source:'De reconectat'}
     if(f&&missing(next)){next.file=f;next.source='Import local'}
     if(next.cloud&&missing(next))await window.placeCloud?.(next)

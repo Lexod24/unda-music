@@ -174,7 +174,7 @@ views['Calitate']=()=>{
  choice('Activ',['Fără',...cfg.tunings.map(x=>x.name)],cfg.tuning||'Fără',v=>{cfg.tuning=v==='Fără'?'':v;persist();window.refreshSound?.(true)})
  note('Șase comparații oarbe, la același volum, stabilesc echilibrul preferat dintre bas și înalte. Creează o calibrare pentru fiecare pereche de căști sau boxă.')
  act('Începe calibrarea',startTest)
- cfg.tunings.forEach(x=>{const row=el('div','',panel,'qrow');el('span',x.name+' · bas '+db1(x.bass)+' · înalte '+db1(x.treble)+' dB',row);act('×',()=>{cfg.tunings=cfg.tunings.filter(y=>y!==x);if(cfg.tuning===x.name)cfg.tuning='';persist();window.refreshSound?.();show('Calitate')},row).ariaLabel='Șterge calibrarea'})
+ cfg.tunings.forEach(x=>{const row=el('div','',panel,'qrow markRow');el('span',x.name+' · bas '+db1(x.bass)+' · înalte '+db1(x.treble)+' dB',row);act('×',()=>{cfg.tunings=cfg.tunings.filter(y=>y!==x);if(cfg.tuning===x.name)cfg.tuning='';persist();window.refreshSound?.();show('Calitate')},row).ariaLabel='Șterge calibrarea'})
 }
 pages.splice(pages.indexOf('Sunet')+1,0,'Calitate')
 

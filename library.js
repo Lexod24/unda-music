@@ -29,9 +29,19 @@ function put(id,value,immediate=true){
  if(immediate)send(id)
 }
 function publishTrack(t){
- if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link,...(t.cloud&&{cloud:t.cloud}),...(t.open&&{open:t.open})})
+ if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link,...(t.cloud&&{cloud:t.cloud}),...(t.open&&{open:t.open}),...(t.shelf!==undefined&&{shelf:t.shelf})})
 }
-function forget(...list){
+// With an account, a song may leave only this device. Its key and name are remembered here, so
+// that the account does not bring it back; a file added again takes its old place.
+const awayMark=()=>'undaAway.'+(userId||'guest')
+const awayList=()=>{try{const x=JSON.parse(localStorage.getItem(awayMark())||'{}');return x&&typeof x==='object'?x:{}}catch{return {}}}
+function setAway(change){const x=awayList();change(x);try{if(Object.keys(x).length)localStorage.setItem(awayMark(),JSON.stringify(x));else localStorage.removeItem(awayMark());drawAway();return true}catch{message('Stocare plină. Progresul poate fi pierdut.');return false}}
+const comeBack=(...keys)=>{if(keys.some(k=>awayList()[k]))setAway(x=>{for(const k of keys)delete x[k]})}
+const backKey=name=>{const k=Object.entries(awayList()).find(([k,n])=>n===name&&!findTrack(k))?.[0];if(k)comeBack(k);return k}
+function forget(...all){
+ const away=awayList(),list=all.filter(t=>!away[keyOf(t)])
+ for(const t of all)if(away[keyOf(t)])for(const kind of ['marks_','stats_','chapters_','tone_']){const id=kind+keyOf(t);delete state[id];try{localStorage.removeItem(prefix+id)}catch{}}
+ if(!list.length)return
  const gone=new Set(list.map(keyOf)),stays=k=>!gone.has(k)
  for(const k of gone)for(const kind of ['marks_','stats_','chapters_','tone_']){
  const id=kind+k
@@ -95,14 +105,14 @@ function button(parent,text,action,style=''){
  const b=document.createElement('button');b.textContent=text;b.className=style;b.onclick=action;parent.append(b);return b
 }
 function drawTools(){
- const box=$('toolbar');box.replaceChildren()
+ const box=$('toolbar');box.replaceChildren();window.shelfRow?.()
  const label=tab===0&&window.collectionLabel?.()
  if(label){
  const title=document.createElement('b');title.textContent=label;box.append(title)
  button(box,'Toate piesele',()=>{window.resetCollection();render()},'accent')
  }
  if(window.selectionTools?.(box))return
- if(tab===0)window.twinsButton?.(box)
+ if(tab===0){window.shelfTools?.(box);window.twinsButton?.(box)}
  if(tab!==4)return
  if(!activeList())chosen=''
  if(!chosen){
@@ -166,6 +176,7 @@ function reconnect(t){
 }
 async function applyTrack(id,v){
  const key=id.slice(2),t=findTrack(key);if(!t&&retired(key))return
+ if(v===null)comeBack(key);else if(awayList()[key])return
  if(v===null){
  if(t){
  tracks=tracks.filter(x=>x!==t);queue=queue.filter(x=>x!==t)
@@ -177,6 +188,7 @@ async function applyTrack(id,v){
  const target=t||{id:'remote:'+key,key,source:'De reconectat',date:Date.now()}
  Object.assign(target,{name:v.name,art:v.art,like:!!v.like,link:!!v.link})
  if(!target.file&&v.cloud&&window.cloudOf?.(v.cloud)){target.cloud=v.cloud;await window.placeCloud(target)}
+ if(typeof v.shelf==='string')target.shelf=window.shelfKit.clean(v.shelf)
  if(!target.file&&v.open)window.placeOpen?.(target,v.open)
  if(!t){tracks.unshift(target);if(!getData('playback'))queue.unshift(target)}
  await write(target.id,target)
@@ -212,6 +224,7 @@ async function startLibrary(){
  // Only now is it known whether the library is empty.
  document.body.dataset.library='ready';restore();window.startCloud?.()
  if(userId){
+ window.startDevices?.()
  let chain=Promise.resolve()
  cloud.listen(entries=>{chain=chain.then(()=>receive(entries)).catch(()=>statusText('Biblioteca nu s-a putut actualiza.'))},()=>statusText('Sincronizare indisponibilă. Verifică regulile Firestore.'))
  }
@@ -265,6 +278,12 @@ async function deleteAccount(){
  await caches.delete('unda-cloud-'+userId).catch(()=>{});indexedDB.deleteDatabase('unda-cloud-'+userId)
  location.reload()
 }
+// Songs removed only from here can be brought back to the list from the account window.
+function drawAway(){
+ $('awayBack')?.remove();const n=Object.keys(awayList()).length;if(!userId||!n)return
+ const b=document.createElement('button');b.id='awayBack';b.textContent='Afișează piesele eliminate de aici · '+n;$('copyLocal').after(b)
+ b.onclick=async()=>{const keys=Object.keys(awayList());setAway(x=>{for(const k of keys)delete x[k]});for(const k of keys)if(getData('t_'+k))await applyTrack('t_'+k,getData('t_'+k));drawAway();render();statusText('Piesele apar din nou în bibliotecă.')}
+}
 async function boot(){
  $('account').onclick=()=>$('profileBox').showModal()
  try{localStorage.removeItem('undaAccount')}catch{}
@@ -278,5 +297,5 @@ async function boot(){
  $('loginLabel').textContent='Contul meu';$('identity').textContent=cloud.user.displayName||'Cont Unda'
  statusText('Se verifică sincronizarea…');$('logout').onclick=()=>cloud.logout();$('copyLocal').onclick=copyGuest
  }else if(cloud)statusText('Conectează-te pentru a sincroniza biblioteca.')
- await init()
+ await init();drawAway()
 }

@@ -78,8 +78,8 @@ window.twinsButton=box=>{
 }
 window.clearLibrary=()=>{
  if(!tracks.length)return message('Biblioteca este deja goală.')
- if(!confirm('Golești biblioteca: '+songs(tracks.length)+'?\n\nFișierele originale nu sunt afectate, iar listele tale rămân, fără piese.'+(userId?' Piesele dispar și de pe celelalte dispozitive conectate la cont.':'')+' Poți anula imediat după ștergere.'))return
- count=0;close();removeTracks([...tracks])
+ const all=window.onShelf(tracks),one=all.length<tracks.length?' „'+window.shelfKit.label(window.shelfKit.now())+'”':''
+ window.askRemoval(all,'Golești biblioteca'+one+': '+songs(all.length)+'?\n\nFișierele originale nu sunt afectate, iar listele tale rămân, fără piese.'+' Poți anula imediat după ștergere.').then(how=>{if(!how)return;count=0;close();removeTracks([...all],how==='here')})
 }
 $('clearAll').onclick=()=>window.clearLibrary()
 window.tidyKit={groups,print}
