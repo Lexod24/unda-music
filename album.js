@@ -5,7 +5,7 @@ let running=0
 function trackInfo(t){
  const info=albumInfo.get(t)||{},edit=t.meta||{}
  const parts=t.name.split(/\s+[-–—]\s+/)
- const byFile=t.file&&parts.length>1&&parts[0].length<48
+ const byFile=(t.file||t.cloud)&&parts.length>1&&parts[0].length<48
  return {
   name:edit.name||info.name||(byFile?parts.slice(1).join(' – '):t.name),
   artist:edit.artist||info.artist||(byFile&&!/^\d+$/.test(parts[0])?parts[0]:''),
@@ -20,7 +20,7 @@ function paintTrack(t,row){
  if(row){
   const title=row.querySelector('b')
   title.textContent=name;title.title=t.name
-  row.querySelector('small').textContent=missing(t)?'Reconectează':artist+(!t.file&&!t.id.startsWith('demo')?' · Online':'')
+  row.querySelector('small').textContent=missing(t)?'Reconectează':artist+(t.cloud&&!fileOf(t)?artist===t.source?'':' · '+t.source:!t.file&&!t.cloud&&!t.id.startsWith('demo')?' · Online':'')
   const image=row.querySelector('img')
   if(image.getAttribute('src')!==art)image.src=art
   if(info?.duration)row.querySelector('time').textContent=fmt(info.duration)
@@ -32,7 +32,7 @@ function paintTrack(t,row){
  }
 }
 function loadAlbum(t,row){
- if(!t.file||albumInfo.has(t))return
+ if(!fileOf(t)||albumInfo.has(t))return
  if(row)tRows.set(t,row)
  if(reading.has(t))return
  reading.add(t)
@@ -41,7 +41,7 @@ function loadAlbum(t,row){
 const tRows=new WeakMap()
 // Every imported file is scanned, not only the visible rows: search, groups and
 // filters need the tags of the whole library.
-function scanTags(){for(const t of tracks)if(t.file&&!reading.has(t))loadAlbum(t)}
+function scanTags(){for(const t of tracks)if(fileOf(t)&&!reading.has(t))loadAlbum(t)}
 // Tags and reduced covers are cached apart from the library, so that a start
 // does not parse every file again. The cache can be lost without consequences.
 let tagStore
@@ -64,12 +64,12 @@ async function smallCover(url){
 }
 const coverURL=bytes=>URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
 async function readTags(t){
- const id=stamp(t.file)
+ const file=fileOf(t),id=stamp(file)
  try{
   const saved=await tagCache('readonly',s=>s.get(keyOf(t)))
   if(saved?.id===id&&saved.v===2)return {...saved.info,art:saved.cover?coverURL(saved.cover):null}
  }catch{}
- const info=await readAlbum(t.file)
+ const info=await readAlbum(file)
  try{
   let cover=null
   if(info.art){cover=await smallCover(info.art);URL.revokeObjectURL(info.art);info.art=coverURL(cover)}

@@ -1,9 +1,9 @@
 // What Unda hears in the songs of this device: mixes from a wish, similar songs, and a
 // tone correction for each song. Everything is computed here; nothing leaves the device.
 ;(()=>{
-const {cfg,panel,views,show,close,notify,el,act,title,note,check,meta,stat,persist,newList}=window.studioKit
+const {cfg,choice,panel,views,show,close,notify,el,act,title,note,check,meta,stat,persist,newList}=window.studioKit
 const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-const local=t=>!!t&&(!!t.file||t.id.startsWith('demo')),pageOpen=name=>$('studio').open&&$('studioHeading').textContent===name
+const local=t=>!!t&&(!!fileOf(t)||t.id.startsWith('demo')),pageOpen=name=>$('studio').open&&window.studioPage===name
 
 // --- Listening: about a minute of each song, once.
 const heard=new WeakMap(),failed=new WeakSet()
@@ -21,7 +21,7 @@ async function recall(){
  // All saved results in one reading: a library may have thousands of songs.
  try{
   const range=IDBKeyRange.bound('f1_','f1_\uffff'),keys=await tagCache('readonly',s=>s.getAllKeys(range)),values=await tagCache('readonly',s=>s.getAll(range)),all=new Map(values.length===keys.length?keys.map((k,i)=>[k,values[i]]):[])
-  for(const t of need){const x=all.get('f1_'+keyOf(t));if(heard.has(t)||x?.id!==mark(t))continue;if(x.result){heard.set(t,x.result);ranks=null}else if(x.no)failed.add(t)}
+  for(const t of need){const x=all.get('f1_'+keyOf(t));if(heard.has(t)||x?.id!==mark(t))continue;if(x.result){heard.set(t,x.result);ranks=null}else if(x.no===2)failed.add(t)}
  }catch{}
  })())
  recalling=null;redraw()
@@ -29,19 +29,21 @@ async function recall(){
 const decode=async b=>{const x=await new OfflineAudioContext(1,1,8000).decodeAudioData(b),y=x.getChannelData(0).slice();if(x.numberOfChannels>1){const z=x.getChannelData(1);for(let i=0;i<y.length;i++)y[i]=(y[i]+z[i])/2}return y}
 const LONG=1200
 async function stretches(t){
- // An MP3 without a known length is taken as 128 kbps, so a long mix is never opened whole.
- const file=t.file||await(await fetch(t.src)).blob(),want=25,mp3=/\.mp3$/i.test(t.file?.name||''),length=meta(t).duration||(mp3?file.size/16000:0)
- if(mp3&&length>100){
-  const size=Math.min(3e6,Math.ceil(file.size/length*want)),out=[]
-  for(const at of [.2,.5,.8])try{out.push(await decode(await file.slice(Math.floor((file.size-size)*at),Math.floor((file.size-size)*at)+size).arrayBuffer()))}catch{}
-  if(out.length)return {parts:out}
+ const file=fileOf(t)||await(await fetch(t.src)).blob(),want=25,length=meta(t).duration||0
+ // Long, or of unknown length: three places are enough, and the whole is never opened.
+ if(!length||length>100){
+  const cut=await window.openPieces(file,{seconds:want,length}).catch(()=>null)
+  if(cut?.count>3){
+   const out=[];for(const at of [.2,.5,.8])try{const x=await cut.get(Math.min(cut.count-1,Math.floor(cut.count*at)));if(x)out.push(await decode(x.buffer))}catch{}
+   if(out.length)return {parts:out,seconds:length?0:Math.round(cut.seconds||0)}
+  }
  }
  if(length>LONG||file.size>1.5e8)throw Error('size')
  const x=await decode(await file.arrayBuffer()),n=8000*want
  return {seconds:Math.round(x.length/8000),parts:x.length<n*3?[x]:[.2,.5,.8].map(at=>x.slice(Math.floor((x.length-n)*at),Math.floor((x.length-n)*at)+n))}
 }
 // Silence, very short sounds and very long files are not tried again at every start.
-const refuse=t=>{failed.add(t);tagCache('readwrite',s=>s.put({id:mark(t),no:true},'f1_'+keyOf(t))).catch(()=>{})}
+const refuse=t=>{failed.add(t);tagCache('readwrite',s=>s.put({id:mark(t),no:2},'f1_'+keyOf(t))).catch(()=>{})}
 async function listen(t){
  if(heard.has(t))return heard.get(t)
  let took;try{took=await stretches(t)}catch(e){if(e.message==='size')refuse(t);throw e}
@@ -194,7 +196,7 @@ function songList(list,changed){
  }
 }
 let wishText='',mix=null
-const EXAMPLES=['Ceva liniștit, 40 de minute','Energic pentru sport, o oră','De la calm la energic, 45 de minute','Pentru drum, piese neascultate','Vesel, din favorite']
+const EXAMPLES=['Ceva liniștit, 40 de minute','Energic pentru sport, o oră','De la calm la energic, 45 de minute','Pentru drum, piese neascultate','Vesel, din favorite'].map(tr)
 async function make(text){
  wishText=text.trim();if(!wishText)return notify('Scrie ce vrei să asculți.')
  const wish=understand(wishText);if(!wish.clear){mix=null;show('Mixul meu');return notify('Nu am înțeles dorința. Încearcă o stare, o activitate, un artist sau o durată.')}
@@ -222,26 +224,28 @@ views['Piese asemănătoare']=()=>{
  const t=seed&&tracks.includes(seed)?seed:current;if(!t)return note('Pornește o piesă pentru a găsi altele asemănătoare.')
  title(meta(t).name)
  if(!heard.has(t))note(local(t)&&!failed.has(t)?'Se analizează piesa…':'Această piesă nu poate fi analizată.')
- else{const list=similar(t);if(list.length){const row=el('div','',panel,'mixActions');act('Redă de aici',()=>play([t,...list]),row).className='primary';act('Salvează ca playlist',()=>{newList('Asemănătoare cu '+meta(t).name,[t,...list]);render();window.updateViews?.();notify('Playlist salvat.')},row);songList(list)}else note('Analizează biblioteca pentru a găsi piese asemănătoare.')}
+ else{const list=similar(t);if(list.length){const row=el('div','',panel,'mixActions');act('Redă de aici',()=>play([t,...list]),row).className='primary';act('Salvează ca playlist',()=>{newList(tr('Asemănătoare cu '+meta(t).name),[t,...list]);render();window.updateViews?.();notify('Playlist salvat.')},row);songList(list)}else note('Analizează biblioteca pentru a găsi piese asemănătoare.')}
  scanBox()
 }
 window.homeWish=box=>{const b=button(box,'',()=>show('Mixul meu'),'wishOpen');b.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900Z"/></svg><span>Ce vrei să asculți?</span>'}
 
 // --- Smart tone. The balance of a song is compared with that of a usual, well balanced
-// recording; half of the difference is corrected, by at most 4 dB.
+// recording; a part of the difference is corrected, as strongly
+// as the listener wants.
 const CENTRES=[31,62,125,250,500,1000,2000,4000,8000,16000]
 const usual=f=>{const o=Math.log2(f/100);return f<50?-3*Math.log2(50/f):f<100?0:f<4000?-1.75*o:-1.75*Math.log2(40)-3.5*Math.log2(f/4000)}
+const POWER={'Discret':[.5,4],'Echilibrat':[.7,5],'Pronunțat':[.9,6.5]},power=()=>POWER[cfg.smartPower]?cfg.smartPower:'Echilibrat'
 const tones=new WeakMap()
 function toneFor(t){
  const q=t&&window.qualityOf?.(t);if(q?.spectrum?.length!==96)return null
- if(tones.has(q))return tones.get(q)
+ const name=power(),[share,most]=POWER[name],known=tones.get(q)||{};tones.set(q,known);if(name in known)return known[name]
  const hz=i=>25*720**(i/95),off=q.spectrum.map((v,i)=>v-usual(hz(i))),core=off.filter((_,i)=>hz(i)>60&&hz(i)<9000).sort((a,b)=>a-b),middle=core[core.length>>1]
  const gains=CENTRES.map(f=>{
   let s=0,w=0;off.forEach((v,i)=>{const d=Math.log2(hz(i)/f),g=Math.exp(-d*d/.35);s+=g*(v-middle);w+=g})
-  let gain=-.5*s/w;if(f<50)gain=Math.min(1,gain);if(f>q.cutoff*.8)gain=Math.min(0,gain)
-  return Math.round(Math.max(-4,Math.min(4,gain))*2)/2
+  let gain=-share*s/w;if(f<50)gain=Math.min(1,gain);if(f>q.cutoff*.8)gain=Math.min(0,gain)
+  return Math.round(Math.max(-most,Math.min(most,gain))*2)/2
  })
- const value=gains.some(v=>Math.abs(v)>=1.5)?gains:null;tones.set(q,value);return value
+ const value=gains.some(v=>Math.abs(v)>=1.5)?gains:null;return known[name]=value
 }
 let preview=null
 const kept=t=>getData('tone_'+keyOf(t))
@@ -254,7 +258,7 @@ function describe(g){
 }
 views['Sunet inteligent']=()=>{
  const t=current,ready=t&&window.qualityOf?.(t),no=t&&(window.qualityOf?.(t)===null||ready&&ready.spectrum?.length!==96),g=toneFor(t)
- note('Unda compară echilibrul piesei cu cel al unei înregistrări bine echilibrate și propune o corecție fină. Se adaugă peste egalizatorul tău.')
+ note('Unda compară echilibrul piesei cu cel al unei înregistrări bine echilibrate și propune o corecție. Se adaugă peste egalizatorul tău.')
  if(!local(t)||window.castPlayer)note('Pornește o piesă de pe acest dispozitiv.')
  else{
   title(meta(t).name)
@@ -263,11 +267,18 @@ views['Sunet inteligent']=()=>{
   else if(!g)note('Piesa este deja echilibrată. Nu are nevoie de corecții.')
   else{
    const on=!!window.smartTone(t);el('p',describe(g),panel,'toneSay')
-   const bars=el('div','',panel,'toneBars');bars.setAttribute('role','img');bars.ariaLabel=describe(g);g.forEach((v,i)=>{const c=el('div','',bars),b=el('i','',c);b.style.cssText=(v<0?'top:50%':'bottom:50%')+';height:'+Math.abs(v)/4*46+'%';el('small',CENTRES[i]<1000?String(CENTRES[i]):CENTRES[i]/1000+'k',c)})
-   act(on?'Oprește corecția':'Ascultă cu corecția',()=>{preview={t,on:!on};refreshTone();show('Sunet inteligent')}).className=on?'':'primary'
-   if(preview?.t===t&&preview.on!==(kept(t)?.on??cfg.smart))act(preview.on?'Păstrează pentru această piesă':'Lasă oprită pentru această piesă',()=>{put('tone_'+keyOf(t),{on:preview.on},false);preview=null;refreshTone();show('Sunet inteligent');notify('Salvat pentru această piesă.')})
+   const bars=el('div','',panel,'toneBars');bars.setAttribute('role','img');bars.ariaLabel=describe(g);g.forEach((v,i)=>{const c=el('div','',bars),b=el('i','',c);b.style.cssText=(v<0?'top:50%':'bottom:50%')+';height:'+Math.abs(v)/6.5*48+'%';el('small',CENTRES[i]<1000?String(CENTRES[i]):CENTRES[i]/1000+'k',c)})
+   bars.classList.toggle('off',!on)
+   // Both versions, one tap apart, at the same loudness.
+   const pair=el('div','',panel,'versions'),hear=v=>{preview={t,on:v};refreshTone();if(a.paused)resume();show('Sunet inteligent')}
+   for(const [name,v] of [['Original',false],['Corectat',true]]){const b=act(name,()=>hear(v),pair);b.setAttribute('aria-pressed',String(on===v))}
+   const state=el('p','',panel,'toneState');state.setAttribute('role','status')
+   const say=()=>{if(!state.isConnected)return;const works=a===processed&&graph?.ctx.state==='running';state.textContent=a.paused?'Alege o variantă pentru a o asculta.':on&&!works?'Corecția nu este activă acum. Apasă din nou „Corectat”.':on?'Se aude: varianta corectată':'Se aude: originalul'};say();setTimeout(say,500);setTimeout(say,1500)
+   if(preview?.t===t&&preview.on!==(kept(t)?.on??cfg.smart))act(preview.on?'Păstrează corecția pentru această piesă':'Păstrează originalul pentru această piesă',()=>{put('tone_'+keyOf(t),{on:preview.on},false);preview=null;refreshTone();show('Sunet inteligent');notify('Salvat pentru această piesă.')})
   }
  }
+ if(g)choice('Intensitate',Object.keys(POWER),power(),v=>{cfg.smartPower=v;persist();refreshTone();show('Sunet inteligent')})
+ if(g)note('Volumul rămâne același în ambele variante. Diferența se aude cel mai bine în căști sau pe boxe; difuzorul telefonului redă puțin din bas.')
  check('Aplică la toate piesele','smart',()=>{preview=null;refreshTone();show('Sunet inteligent')})
 }
 $('studio').addEventListener('close',()=>{if(preview){preview=null;refreshTone()}})

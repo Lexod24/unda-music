@@ -76,6 +76,14 @@ function mini(){
 }
 const observer=new MutationObserver(mini)
 for(const id of ['song','artist','cover','play','next'])observer.observe($(id),{childList:true,attributes:true,attributeFilter:['src','aria-label','disabled']})
+// An empty library: what to do first.
+window.welcome=box=>{
+ if(!document.body.dataset.library)return
+ const w=document.createElement('div');w.className='welcome';w.innerHTML='<h2>Muzica ta începe aici</h2><p>Adaugă piese de pe acest dispozitiv sau primește-le direct de pe altul.</p>';box.append(w)
+ button(w,'Adaugă muzică',()=>$('add').click(),'primary')
+ button(w,'Primește de pe alt dispozitiv',()=>window.showStudio('Transfer între dispozitive'))
+ if(window.cloudOffered?.())button(w,'Muzică din cloud',()=>window.showStudio('Muzică din cloud'))
+}
 function home(){
  mini()
  if(!phone.matches||page!=='home')return
@@ -97,11 +105,14 @@ function home(){
  }
  window.homeHint?.(box)
  if(current){heading('Continuă să asculți');card(box,current,queue,'hero')}
+ if(!tracks.length){window.welcome(box);return}
  window.homeWish?.(box);window.homeShortcuts?.(box)
  const recent=resolveKeys(getData('playback')?.recent)
  const liked=tracks.filter(t=>t.like)
  for(const [title,items] of [[recent.length?'Recente':'Din bibliotecă',recent.length?recent:tracks],['Favorite',liked]]){
   heading(title)
+  // Adding music has its place next to the music, away from the account at the top.
+  if(items.length&&title!=='Favorite'){const line=document.createElement('div');line.className='homeLine';line.append(box.lastChild);box.append(line);const b=button(line,'Adaugă muzică',()=>$('add').click(),'homeAdd');b.insertAdjacentHTML('afterbegin',I.Plus);b.disabled=!!window.castPlayer}
   const strip=document.createElement('div');strip.className='strip';box.append(strip)
   if(!items.length)button(strip,title==='Favorite'?'Marchează cu ♡ piesele preferate':'Adaugă muzică',()=>title==='Favorite'?go('library'):$('add').click())
   for(const t of items.slice(0,12))card(strip,t,items,'tile')
@@ -130,7 +141,8 @@ window.trackMenu=(t,pick,remove)=>{
   add('Redă următoarea',()=>enqueue(true))
   add('Redă la urmă',()=>enqueue(false))
  }
- if(t.file||t.id.startsWith('demo'))add('Piese asemănătoare',()=>window.openSimilar(t))
+ if(t.cloud)add(t.file?'Redă din nou din '+t.source:'Descarcă pe dispozitiv',()=>t.file?window.releaseOffline(t):window.keepOffline(t))
+ if(fileOf(t)||t.id.startsWith('demo'))add('Piese asemănătoare',()=>window.openSimilar(t))
  add('Adaugă în playlist',()=>editList(t))
  extra.push(add('Informații audio',()=>window.audioDetails(t)),add('Detalii și copertă',()=>window.editTags(t)))
  add(t.like?'Elimină din favorite':'Adaugă la favorite',()=>favorite(t))

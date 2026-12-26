@@ -231,7 +231,7 @@ dialog,#upgrade{background:linear-gradient(160deg,#212124f2,#141518f7)}
  :root:root body:not(.focusMode):has(#next-up:not([hidden])) h1{font-size:27px;white-space:nowrap}
  :root:root body:not(.focusMode):has(#next-up:not([hidden])) .heading{flex-wrap:nowrap;gap:12px}
  :root:root body:not(.focusMode):has(#next-up:not([hidden])) section>.line{gap:14px}
- :root:root body:not(.focusMode):has(#next-up:not([hidden])) .search{width:auto;flex:0 1 180px;min-width:110px}
+ :root:root body:not(.focusMode):has(#next-up:not([hidden])) .search{width:auto;flex:1 1 170px;min-width:110px}
 }
 /* Chapters: one quiet line under the song line */
 #chapterBar{display:flex;align-items:center;justify-content:center;gap:2px;margin:4px 0 0;min-height:36px}
@@ -297,3 +297,72 @@ dialog,#upgrade{background:linear-gradient(160deg,#212124f2,#141518f7)}
 .toneBars i{position:absolute;left:12%;right:12%;border-radius:4px;background:var(--gold)}
 #panel .toneBars small{position:absolute;bottom:-20px;left:-4px;right:-4px;text-align:center;font-size:11px;margin:0}
 #smartOpen{color:var(--paper)}
+
+.toneBars.off i{opacity:.28}
+.versions{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:18px;background:#ffffff12}
+#panel .versions button{margin:0;min-height:48px;border-radius:14px;background:none;color:var(--quiet);font-size:16px}
+#panel .versions [aria-pressed=true]{background:linear-gradient(135deg,var(--gold-light,#fbe3c0),var(--gold));color:#17120b}
+#panel .toneState{text-align:center;color:var(--paper);margin:10px 0 14px}
+
+/* Adding music: beside the library on wide screens, on the home page on phones. The account: only on the home page of a phone. */
+section .heading #add{padding:9px 16px;font-size:14px;gap:6px;white-space:nowrap}
+@media(max-width:760px) and (orientation:portrait){
+ section .heading #add,body:not([data-page=home]) #account{display:none}
+ .homeLine{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}
+ :root:root #home .homeLine h2{margin:0}
+ #home .homeAdd{flex:none;min-height:44px;padding:9px 15px;gap:7px;border-radius:22px;background:#ffffff12;color:var(--gold);font-size:14px}
+ #home .homeAdd svg{width:17px;height:17px}
+}
+/* Where the library is narrow, the search takes a row of its own. */
+@media not all and (max-width:760px) and (orientation:portrait){
+ :root:root:root:root body:not(.focusMode) section>.line:has(.heading){display:flex;flex-wrap:wrap;gap:12px 16px}
+ :root:root:root:root body:not(.focusMode) section>.line>.heading{flex:0 0 auto;flex-wrap:nowrap;max-width:100%}
+ :root:root:root:root body:not(.focusMode) section>.line>.search{flex:1 1 170px;width:auto;margin:0}
+}
+
+/* Transfer between devices */
+.transferCode{width:min(100%,300px);aspect-ratio:1;margin:14px auto 18px;border-radius:20px;overflow:hidden;background:#fff;display:grid;place-items:center;color:#111}
+.transferCode svg{width:100%;height:100%;display:block}
+#transferFilm{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;background:#000;margin:10px 0 6px;display:block}
+#transferBar{width:100%;height:8px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:#ffffff1c;margin:16px 0 10px}
+#transferBar::-webkit-progress-bar{background:#ffffff1c}
+#transferBar::-webkit-progress-value{background:linear-gradient(90deg,#fae5c4,var(--gold))}
+#transferBar::-moz-progress-bar{background:var(--gold)}
+
+/* Music from the cloud */
+#panel .cloudPath{color:var(--paper);overflow-wrap:anywhere}
+#panel .cloudList button{justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+#panel .cloudList .cloudFolder{color:var(--gold)}
+#privacy{display:block;color:var(--gold);font-size:14px;padding:12px 0;text-decoration:none}
+
+/* The year in music */
+#panel .yearBig{margin:18px 0 20px}
+#panel .yearBig b{display:block;font-size:clamp(52px,17vw,84px);font-weight:500;line-height:1;letter-spacing:-.045em;color:var(--gold)}
+#panel .yearBig small{font-size:16px;color:var(--paper);margin-top:8px;display:block}
+#panel .yearGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px;margin:0 0 10px}
+#panel .yearGrid b{display:block;font-size:24px;font-weight:500;overflow-wrap:anywhere}
+#panel .yearGrid small{display:block;margin-top:2px}
+#panel .yearSong{width:100%;text-align:left}
+#panel .yearSong em{font-style:normal;flex:none;width:1.4em;color:var(--gold)}
+#panel .yearSong{white-space:nowrap}
+#panel .yearSong .title{flex:1;min-width:0}
+#panel .yearLine{display:flex;justify-content:space-between;gap:14px;margin:0;padding:9px 0}
+#panel .yearLine b{font-weight:500;min-width:0;overflow-wrap:anywhere}
+#panel .yearLine span{flex:none}
+#panel .week.year{grid-template-columns:repeat(12,1fr);gap:5px;margin-bottom:16px}
+#panel .week.year small{font-size:11px}
+
+/* Missing covers */
+#panel .coverGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;margin:8px 0 18px}
+#panel .coverGrid button{display:block;padding:8px;text-align:left;min-width:0;border-radius:16px}
+#panel .coverGrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;margin-bottom:8px}
+#panel .coverGrid button[aria-pressed=false]{opacity:.62}
+#panel .coverGrid button[aria-pressed=false] img{filter:grayscale(1)}
+
+/* An empty library */
+.welcome{padding:26px 0;display:grid;justify-items:start;gap:12px;max-width:430px}
+.welcome h2,:root:root #home .welcome h2{margin:0;font-size:clamp(25px,7vw,32px);font-weight:430;letter-spacing:-.03em}
+.welcome p{margin:0 0 8px;color:var(--quiet);font-size:16px;line-height:1.5}
+.welcome button,#home .welcome button{min-height:48px;padding:12px 22px;border-radius:26px;justify-content:center}
+.welcome button:not(.primary){background:#ffffff12}
+#panel .twin{width:100%;text-align:left}#panel .twin .title{flex:1;min-width:0}#panel .twin em{flex:none;font-style:normal;color:var(--gold)}#panel .twin[aria-pressed=false]{opacity:.62}#panel .twin[aria-pressed=false] em{text-decoration:line-through}

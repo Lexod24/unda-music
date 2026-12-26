@@ -1,5 +1,6 @@
 let cloud,userId='',state={},prefix='',chosen='',restoring=false,connected=false
-const keyOf=t=>t.key||t.id, missing=t=>!t.file&&!t.src
+// copy: a song from the cloud whose whole file is in the cache of this device.
+const keyOf=t=>t.key||t.id, missing=t=>!t.file&&!t.src, fileOf=t=>t?.file||t?.copy, playsHere=t=>!!t&&(!!fileOf(t)||!!t.cloud||t.id.startsWith('demo'))
 const findTrack=k=>tracks.find(t=>keyOf(t)===k)
 const resolveKeys=keys=>Array.isArray(keys)?keys.map(findTrack).filter(Boolean):[]
 const getData=id=>state[id]?.value
@@ -25,20 +26,36 @@ function put(id,value,immediate=true){
  if(immediate)send(id)
 }
 function publishTrack(t){
- if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link})
+ if(userId)put('t_'+keyOf(t),{name:(/^https?:/i.test(t.name)?'Piesă online':t.name).slice(0,250),art:t.art,like:!!t.like,link:t.id.startsWith('url:')||!!t.link,...(t.cloud&&{cloud:t.cloud})})
 }
-function forget(t){
- for(const kind of ['marks_','stats_','chapters_','tone_']){
- const id=kind+keyOf(t)
+function forget(...list){
+ const gone=new Set(list.map(keyOf)),stays=k=>!gone.has(k)
+ for(const k of gone)for(const kind of ['marks_','stats_','chapters_','tone_']){
+ const id=kind+k
  delete state[id];try{localStorage.removeItem(prefix+id)}catch{}
  }
  const prev=getData('playback')
- if(prev){const k=keyOf(t);put('playback',{...prev,queue:prev.queue.filter(x=>x!==k),recent:prev.recent.filter(x=>x!==k),...(prev.track===k?{track:'',seconds:0}:{})})}
- if(userId)put('t_'+keyOf(t),null)
+ if(prev)put('playback',{...prev,queue:prev.queue.filter(stays),recent:prev.recent.filter(stays),...(gone.has(prev.track)?{track:'',seconds:0}:{})})
+ if(userId)for(const k of gone)put('t_'+k,null)
  for(const id of playlists()){
  const list=getData(id)
- if(list.keys.includes(keyOf(t)))put(id,{...list,keys:list.keys.filter(k=>k!==keyOf(t))})
+ if(list.keys.some(k=>gone.has(k)))put(id,{...list,keys:list.keys.filter(stays)})
  }
+}
+// Erasing a song from this device. A removal cut short by closing Unda is finished at the
+// next start.
+const goneMark=()=>'undaGone.'+(userId||'guest')
+async function erase(list){
+ // A song that came back in the meantime is left alone.
+ list=list.filter(t=>!findTrack(keyOf(t)));const bad=[]
+ for(const t of list)try{
+  await write(t.id,t.id.startsWith('demo')?{id:t.id,deleted:true}:undefined)
+  if(t.cloud){await undaNet.drop(userId||'guest',keyOf(t)).catch(()=>{});await undaNet.put(userId||'guest','file:'+keyOf(t),undefined).catch(()=>{})}
+  await write('wave_'+keyOf(t),undefined);await write('lyrics_'+keyOf(t),undefined)
+ }catch{bad.push(keyOf(t))}
+ forget(...list)
+ try{if(bad.length)localStorage.setItem(goneMark(),JSON.stringify(bad));else localStorage.removeItem(goneMark())}catch{}
+ return bad.length
 }
 function remember(played,seconds=a.currentTime,immediate=true){
  if(!current||missing(current)||restoring||!isFinite(seconds)||window.privateMode)return
@@ -82,6 +99,7 @@ function drawTools(){
  button(box,'Toate piesele',()=>{window.resetCollection();render()},'accent')
  }
  if(window.selectionTools?.(box))return
+ if(tab===0)window.twinsButton?.(box)
  if(tab!==4)return
  if(!activeList())chosen=''
  if(!chosen){
@@ -144,7 +162,7 @@ function reconnect(t){
  modal.showModal()
 }
 async function applyTrack(id,v){
- const key=id.slice(2),t=findTrack(key)
+ const key=id.slice(2),t=findTrack(key);if(!t&&retired(key))return
  if(v===null){
  if(t){
  tracks=tracks.filter(x=>x!==t);queue=queue.filter(x=>x!==t)
@@ -155,6 +173,7 @@ async function applyTrack(id,v){
  if(!v||typeof v.name!=='string'||!Number.isInteger(v.art)||v.art<0||v.art>3)return
  const target=t||{id:'remote:'+key,key,source:'De reconectat',date:Date.now()}
  Object.assign(target,{name:v.name,art:v.art,like:!!v.like,link:!!v.link})
+ if(!target.file&&v.cloud&&window.cloudOf?.(v.cloud)){target.cloud=v.cloud;await window.placeCloud(target)}
  if(!t){tracks.unshift(target);if(!getData('playback'))queue.unshift(target)}
  await write(target.id,target)
 }
@@ -184,7 +203,10 @@ async function startLibrary(){
  if(key.startsWith(prefix))try{state[key.slice(prefix.length)]=JSON.parse(localStorage.getItem(key))}catch{}
  }
  for(let t of tracks)if(!t.id.startsWith('demo')&&!t.key){t.key=crypto.randomUUID();await write(t.id,t)}
- restore()
+ let gone=[];try{gone=JSON.parse(localStorage.getItem(goneMark())||'[]')}catch{}
+ if(gone.length){const set=new Set(gone),list=tracks.filter(t=>set.has(keyOf(t)));tracks=tracks.filter(t=>!set.has(keyOf(t)));await erase(list)}
+ // Only now is it known whether the library is empty.
+ document.body.dataset.library='ready';restore();window.startCloud?.()
  if(userId){
  let chain=Promise.resolve()
  cloud.listen(entries=>{chain=chain.then(()=>receive(entries)).catch(()=>statusText('Biblioteca nu s-a putut actualiza.'))},()=>statusText('Sincronizare indisponibilă. Verifică regulile Firestore.'))
@@ -192,16 +214,19 @@ async function startLibrary(){
 }
 async function copyGuest(){
  if(!confirm('Copiază piesele și listele locale în cont? Titlurile și listele se vor sincroniza.'))return
+ const moved=new Map()
  try{
  const op=indexedDB.open('unda',1);op.onupgradeneeded=()=>op.result.createObjectStore('data');const guest=await request(op)
  if(guest.objectStoreNames.contains('data')){
  const items=await readLibrary(guest)
  for(let t of items.filter(x=>x.id&&!x.deleted)){
- if(!t.key&&!t.id.startsWith('demo'))continue
- const existing=findTrack(keyOf(t))
+ if(!t.key&&!t.id.startsWith('demo')||retired(t)&&!t.file)continue
+ let existing=findTrack(keyOf(t))
+ const twin=!existing&&t.file&&await window.twinOf?.(t.file);if(twin){moved.set(keyOf(t),keyOf(twin));continue}
  if(existing&&!missing(existing)&&!t.id.startsWith('demo'))continue
- if(existing){Object.assign(existing,{file:t.file,src:t.src,like:existing.like||t.like,source:t.source});t=existing}
+ if(existing){Object.assign(existing,{file:t.file,src:t.src,like:existing.like||t.like,source:t.source,...(t.cloud&&{cloud:t.cloud})});t=existing}
  else{if(!t.id.startsWith('demo')){t.link=t.id.startsWith('url:');t.id='remote:'+t.key}tracks.push(t)}
+ if(t.cloud)await window.placeCloud?.(t)
  await write(t.id,t);publishTrack(t)
  }
  const store=()=>guest.transaction('data').objectStore('data')
@@ -214,7 +239,7 @@ async function copyGuest(){
  }
  for(const k of Object.keys(localStorage).filter(k=>k.startsWith('unda.v2.guest.p_'))){
  const id=k.slice('unda.v2.guest.'.length),l=JSON.parse(localStorage.getItem(k)).value
- if(l&&!state[id])put(id,l)
+ if(l&&!state[id])put(id,{...l,keys:[...new Set(l.keys.map(k=>moved.get(k)||k))]})
  }
  const prev=JSON.parse(localStorage.getItem('unda.v2.guest.playback')||'null')?.value
  if(prev&&!getData('playback'))put('playback',prev)
@@ -232,6 +257,8 @@ async function deleteAccount(){
  restoring=true
  for(const k of Object.keys(localStorage))if(k.startsWith(prefix))localStorage.removeItem(k)
  db?.close();await new Promise(done=>{const r=indexedDB.deleteDatabase('unda-'+userId);r.onsuccess=r.onerror=r.onblocked=done})
+ for(const type of undaNet.TYPES)await window.leaveCloud?.(type,userId).catch(()=>{})
+ await caches.delete('unda-cloud-'+userId).catch(()=>{});indexedDB.deleteDatabase('unda-cloud-'+userId)
  location.reload()
 }
 async function boot(){

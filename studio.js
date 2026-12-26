@@ -3,7 +3,7 @@ const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Urmeaz�
 const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal','LED','Curcubeu','Cascadă','Pulsație','Particule','Stereo']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
 const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5],virtualBass:[0,100]}
-const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],home:null,player:null,smart:false,virtualBass:0,crossfeed:false,awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
+const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:false,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],home:null,player:null,smart:false,smartPower:'Echilibrat',virtualBass:0,crossfeed:false,awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
 const validEq=v=>Array.isArray(v)&&v.length===10&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=12)
 const inRange=(k,v)=>Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1]
 // Accepts only known, valid settings. Used for stored data and for backups.
@@ -11,7 +11,7 @@ function adopt(source){
  if(!source||typeof source!=='object')return
  for(const k of Object.keys(cfg)){
   const v=source[k]
-  if(k==='theme'?Object.hasOwn(themes,v):k==='style'?styles.includes(v):k==='eq'?validEq(v):limits[k]?inRange(k,v):typeof cfg[k]==='boolean'&&typeof v==='boolean')cfg[k]=v
+  if(k==='theme'?Object.hasOwn(themes,v):k==='smartPower'?['Discret','Echilibrat','Pronunțat'].includes(v):k==='style'?styles.includes(v):k==='eq'?validEq(v):limits[k]?inRange(k,v):typeof cfg[k]==='boolean'&&typeof v==='boolean')cfg[k]=v
  }
  for(const [k,most] of [['home',5],['player',3]])if(Array.isArray(source[k])&&source[k].every(v=>typeof v==='string'&&v.length<60))cfg[k]=[...new Set(source[k])].slice(0,most)
  if(Array.isArray(source.tunings))cfg.tunings=source.tunings.filter(t=>typeof t?.name==='string'&&[t.bass,t.treble].every(v=>Number.isFinite(v)&&Math.abs(v)<=9)).slice(0,30)
@@ -47,14 +47,22 @@ function range(name,min,max,value,change,unit='',step=1){
 }
 const close=()=>dialog.close()
 $('closeStudio').onclick=close
+// A page drawn again keeps the keyboard and the screen reader where they were; a new one
+// starts from its heading.
+const nameOf=e=>e.tagName+'|'+(e.ariaLabel||e.textContent)
+function placeFocus(was){
+ const now=document.activeElement;if(was===null||!dialog.contains(now)||now===dialog||!now.offsetParent){const again=was&&[...panel.querySelectorAll('button,summary,select')].find(e=>nameOf(e)===was&&e.offsetParent&&!e.disabled);(again||$('studioHeading')).focus({preventScroll:true})}
+}
+$('studioHeading').tabIndex=-1
 function show(name='Redare'){
+ const held=document.activeElement,was=!dialog.open?null:window.studioPage===name&&panel.contains(held)?nameOf(held):''
  if(!dialog.open)dialog.showModal()
  $('studioTabs').replaceChildren();panel.replaceChildren();notify('')
  for(const page of pages)act(page,()=>show(page),$('studioTabs')).classList.toggle('on',name===page)
- $('studioHeading').textContent=name;$('studioBack').hidden=name==='Meniu';$('studioTabs').hidden=!pages.includes(name)||window.undaLevel.simple
+ window.studioPage=name;$('studioHeading').textContent=name;$('studioBack').hidden=name==='Meniu';$('studioTabs').hidden=!pages.includes(name)||window.undaLevel.simple
  views[name]();foldSections()
  $('studioTabs').querySelector('.on')?.scrollIntoView({block:'nearest',inline:'center'})
- dialog.scrollTop=0
+ dialog.scrollTop=0;placeFocus(was)
 }
 window.showStudio=show
 // Less used sections start folded and remember their state while the app runs.
@@ -80,7 +88,7 @@ function meta(t){
 }
 const stat=t=>getData('stats_'+keyOf(t))||{}
 let sort='Ordinea implicită',filter='Toate',group='',groupValue='',lastPlay
-const filters=['Toate','Disponibile offline','Linkuri','De reconectat','Duplicate posibile','Top 25','Neascultate','Ultimele 30 de zile','Lossless','Mixuri peste 30 min','Redescoperă']
+const filters=['Toate','Disponibile offline','Linkuri','De reconectat','Duplicate posibile','Top 25','Neascultate','Ultimele 30 de zile','Lossless','Mixuri peste 30 min','Redescoperă','Din cloud']
 function rows(q){
  let list=viewTracks().filter(t=>tab!==1||t.like)
  if(q){
@@ -94,8 +102,8 @@ function rows(q){
  if(group)list=list.filter(t=>(meta(t)[group]||'Necunoscut')===groupValue)
  const dup=t=>fold(meta(t).name.trim()),seen=new Set(),dups=new Set()
  if(filter===filters[4])for(const t of tracks){if(seen.has(dup(t)))dups.add(dup(t));seen.add(dup(t))}
- const local=t=>!!t.file||t.id.startsWith('demo')
- const rule=[()=>true,local,t=>!!t.src&&!local(t),missing,t=>dups.has(dup(t)),t=>!!stat(t).plays,t=>!stat(t).plays,t=>Date.now()-t.date<=2592e6,t=>albumInfo.get(t)?.lossless||/\.(flac|wav|aiff)$/i.test(t.file?.name||t.src),t=>meta(t).duration>1800,t=>Date.now()-stat(t).last>2592e6][filters.indexOf(filter)]
+ const local=t=>!!fileOf(t)||t.id.startsWith('demo')
+ const rule=[()=>true,local,t=>!!t.src&&!t.cloud&&!local(t),missing,t=>dups.has(dup(t)),t=>!!stat(t).plays,t=>!stat(t).plays,t=>Date.now()-t.date<=2592e6,t=>albumInfo.get(t)?.lossless||/\.(flac|wav|aiff)$/i.test(t.file?.name||t.src),t=>meta(t).duration>1800,t=>Date.now()-stat(t).last>2592e6,t=>!!t.cloud][filters.indexOf(filter)]
  list=list.filter(rule)
  if(filter==='Top 25')return list.sort((a,b)=>stat(b).plays-stat(a).plays).slice(0,25)
  const compare={'Energie':(a,b)=>(window.soundOf(b)?.energy??-99)-(window.soundOf(a)?.energy??-99),'Ritm':(a,b)=>(window.soundOf(b)?.tempo??-1)-(window.soundOf(a)?.tempo??-1),'Titlu':(a,b)=>order(meta(a).name,meta(b).name),'Artist':(a,b)=>order(meta(a).artist,meta(b).artist),'Durată':(a,b)=>meta(b).duration-meta(a).duration,'Adăugate recent':(a,b)=>(b.date||0)-(a.date||0),'Frecvență':(a,b)=>(albumInfo.get(b)?.rate||0)-(albumInfo.get(a)?.rate||0)}[sort]
@@ -123,7 +131,7 @@ dialog.addEventListener('close',()=>window.drawActive())
 eachPlayer(p=>p.addEventListener('playing',()=>window.drawActive()))
 function library(){
  title('Colecții inteligente')
- choice('Afișează',filters,filter,v=>filter=v)
+ choice('Afișează',filters.filter(f=>f!=='Din cloud'||window.cloudOffered?.()),filter,v=>filter=v)
  choice('Sortează',['Ordinea implicită','Titlu','Artist','Durată','Adăugate recent','Frecvență','Energie','Ritm'],sort,v=>sort=v)
  const apply=applySort
  act('Afișează piesele',()=>{group='';if(['Energie','Ritm'].includes(sort)&&!tracks.some(window.soundOf))return show('Mixul meu');apply()}).className='accent'
@@ -139,7 +147,8 @@ function library(){
  }
  choice('Categorie',Object.keys(groups),'Artiști',draw)
  const box=el('div','',panel,'groupBox');draw('Artiști')
- note('Duplicatele sunt sugerate după titlu. Verifică versiunile înainte de a elimina o piesă.')
+ act('Duplicate',()=>show('Duplicate'))
+ if(tracks.length&&!window.castPlayer)act('Șterge toată lista',()=>window.clearLibrary()).className='danger'
 }
 async function squareCover(file,size){
  const bmp=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(bmp.width,bmp.height)
@@ -243,7 +252,7 @@ function countPlay(){
  heardAt=a.currentTime
  if(counted||!current||window.privateMode||heard<Math.min(30,(finite(a.duration)||60)/2))return
  counted=true
- window.logListen?.(current)
+ window.logListen?.(current);window.logYear?.(current)
  const old=stat(current)
  put('stats_'+keyOf(current),{...old,last:Date.now(),plays:(old.plays||0)+1,seconds:a.currentTime,duration:meta(current).duration},false)
 }
@@ -281,11 +290,11 @@ function playTools(){
  check('Ascultare privată', 'private',()=>window.privateMode=cfg.private)
  title('Istoric recent')
  note('Redări totale pe dispozitiv · '+tracks.reduce((s,t)=>s+(stat(t).plays||0),0))
- for(const t of tracks.filter(t=>stat(t).last).sort((a,b)=>stat(b).last-stat(a).last).slice(0,15))note(meta(t).name+' · '+new Date(stat(t).last).toLocaleString('ro-RO'))
+ for(const t of tracks.filter(t=>stat(t).last).sort((a,b)=>stat(b).last-stat(a).last).slice(0,15))note(meta(t).name+' · '+new Date(stat(t).last).toLocaleString(undaLang.locale))
 }
 const bands=[31,62,125,250,500,1000,2000,4000,8000,16000],inputs=new Map(),levels=new Map()
 let fx,readyTrack,readyURL,mixing=false
-function local(t){return !!t&&(!!t.file||t.id.startsWith('demo'))}
+const local=t=>playsHere(t)&&(!t.cloud||window.cloudSource?.(t)!=='whole')
 window.inputMixer=ctx=>{
  const mix=ctx.createGain();inputs.clear();levels.clear()
  for(const player of [processed,spare]){
@@ -376,7 +385,7 @@ window.toneBands=()=>{
   ...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]+(own?.[i]||0)})),
   {type:'lowshelf',frequency:95,gain:cfg.bass+(tuning?.bass||0)},{type:'highshelf',frequency:2800,gain:tuning?.treble||0}]
 }
-window.extraEnabled=()=>!!(window.smartTone?.(current)||(cfg.smart&&current?.file)||cfg.virtualBass||cfg.crossfeed||(cfg.auto&&current?.file)||window.missingHighs?.(current)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.tuningNow?.())
+window.extraEnabled=()=>!!(window.smartTone?.(current)||(cfg.smart&&(current?.file||current?.cloud))||cfg.virtualBass||cfg.crossfeed||(cfg.auto&&(current?.file||current?.cloud))||window.missingHighs?.(current)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.tuningNow?.())
 window.tuneStudio=slow=>{
  if(!fx)return
  const {filters,shelf,treble,gain,pan,matrix,highs,deep,cross,ctx,limited}=fx,plain=window.isComparing?.()
@@ -436,7 +445,7 @@ function transition(){
  if(!(cfg.overlap||cfg.continuous)||!local(next)||next===current||left>cfg.overlap+6)return
  if(!readyTrack){
   readyTrack=next
-  spare.preload='auto';spare.muted=a.muted;spare.volume=a.volume;spare.src=next.file?(readyURL=URL.createObjectURL(next.file)):next.src
+  spare.preload='auto';spare.muted=a.muted;spare.volume=a.volume;spare.src=fileOf(next)?(readyURL=URL.createObjectURL(fileOf(next))):next.src
   spare.load()
   setLevel(spare,next)
   const at=window.resumeAt(next)
@@ -490,15 +499,16 @@ function reconfigure(){
 function sound(){
  title('Traseu audio')
  const processing=a===processed&&graph&&!window.castPlayer&&!window.airRouting
- const effects=processing?[cfg.auto&&current?.file&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte reconstruite',cfg.tuning&&'Calibrare '+cfg.tuning,window.smartTone?.(current)&&'Sunet inteligent',cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.virtualBass&&'Bas virtual',cfg.crossfeed&&'Spațiu natural',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
+ const effects=processing?[cfg.auto&&fileOf(current)&&window.levelOf?.(current)&&'Volum '+(levelOf(current)>0?'+':'−')+Math.abs(levelOf(current)).toFixed(1).replace('.',',')+' dB',window.missingHighs?.(current)&&'Înalte reconstruite',cfg.tuning&&'Calibrare '+cfg.tuning,window.smartTone?.(current)&&'Sunet inteligent',cfg.amp&&'Preamplificare',cfg.bass&&'Bas',cfg.eq.some(Boolean)&&'10 benzi',cfg.virtualBass&&'Bas virtual',cfg.crossfeed&&'Spațiu natural',cfg.width!==100&&'Stereo '+cfg.width+'%',cfg.balance&&'Balans'].filter(Boolean):[]
  const path=el('ol','',panel,'path')
  for(const [name,value] of [
   ['Fișier original',$('quality').textContent],
-  processing&&['Procesare audio',String(graph.ctx.sampleRate/1000).replace('.',',')+' kHz'],
+  processing&&['Procesare audio',(r=>r+(sourceRateLabel===r?' · identic cu fișierul':' · frecvența ieșirii audio'))(String(graph.ctx.sampleRate/1000).replace('.',',')+' kHz')],
   processing&&mode!=='Original'&&['Egalizator',mode+(eqAmount!==1&&mode!=='Manual'?' · '+Math.round(eqAmount*100)+'%':'')],
   effects.length&&['Efecte',effects.join(' · ')],
   ['Ieșire audio',window.castPlayer?window.castPlayer.name:window.airRouting?'AirPlay':window.undaSinkId?'Ieșirea aleasă':window.outputName||'Ieșirea sistemului']
  ].filter(Boolean)){const step=el('li','',path);el('small',name,step);el('span',value,step)}
+ if(processing)note('Fișierul este citit la calitatea lui completă. kbps arată câtă informație conține pe secundă, iar kHz, de câte ori pe secundă este descris sunetul.')
  if(!processing&&!window.castPlayer&&!window.airRouting)note('Redare directă, fără procesare în Unda.')
  if(window.castPlayer||window.airRouting||!local(current)){note('Procesarea se aplică pieselor locale, pe acest dispozitiv.');return}
  check('Uniformizare automată','auto',reconfigure)
@@ -547,6 +557,7 @@ window.setSpectrumStyle=v=>{if(!styles.includes(v))return;cfg.style=v;persist();
 window.privateMode=cfg.private
 function appearance(){
  const refresh=()=>{persist();paint()}
+ const l=el('label','Limba aplicației'),pick=el('select','',l);for(const [v,name] of [['ro','Română'],['en','English']])pick.add(new Option(name,v));pick.value=undaLang.now;pick.onchange=()=>undaLang.set(pick.value)
  choice('Paletă',Object.keys(themes),cfg.theme,v=>{cfg.theme=v;refresh()})
  check('Lumină ambientală','ambient',paint)
  check('Negru OLED','oled',paint)
@@ -574,10 +585,10 @@ function backup(){
   const parts=[],items=tracks.map(t=>{
    const key=keyOf(t),f=include.checked&&t.file
    if(f)parts.push(f)
-   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
+   return {key,name:t.name,meta:t.meta,like:t.like,art:t.art,link:!!t.link||t.id.startsWith('url:'),cloud:t.cloud,size:f?.size||0,filename:f?.name,type:f?.type,date:f?.lastModified,marks:getData('marks_'+key),chapters:getData('chapters_'+key),tone:getData('tone_'+key),lyrics:words.get(key),stats:stat(t)}
   })
   const lists=playlists().map(id=>({id,...getData(id)}))
-  const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{}},playback:getData('playback'),settings:{...window.undaLevel.record(),studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
+  const header=new Blob([JSON.stringify({unda:1,items,lists,activity:{history:getData('history')||[],days:getData('days')||{},years:window.yearsToSave?.()},playback:getData('playback'),settings:{...window.undaLevel.record(),studio:cfg,sound:{mode:suspendedMode||mode,manual:presets.Manual,amount:eqAmount}}})])
   download('Biblioteca.unda',new Blob([header,...parts,String(header.size).padStart(12,'0')]))
  })
  title('Restaurare')
@@ -603,16 +614,18 @@ function backup(){
     if(typeof x.meta?.cover==='string'&&x.meta.cover.startsWith('data:image/jpeg;base64,'))meta.cover=x.meta.cover
     const f=size?new File([file.slice(pos,pos+size)],filename,{type,lastModified:date}):undefined
     pos+=size
-    return {key,f,marks,chapters,lyrics,tone,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
+    return {key,f,marks,chapters,lyrics,tone,cloud:window.cloudOf?.(x.cloud)||undefined,stats:progress,meta,name:x.name,like:!!x.like,link:!!x.link,art:[0,1,2,3].includes(x.art)?x.art:0}
    })
    if(pos!==file.size-12||lists.some(p=>!/^p_[a-f0-9-]{36}$/.test(p.id)||typeof p.name!=='string'||!Array.isArray(p.keys)||!p.keys.every(valid)))throw Error()
    if(playback&&(![playback.queue,playback.recent].every(v=>Array.isArray(v)&&v.every(valid))||!Number.isFinite(playback.seconds)||(playback.track&&!valid(playback.track))))throw Error()
-   started=true
+   started=true;const moved=new Map(),at=k=>moved.get(k)||k
    for(const {key,f,marks,chapters,lyrics,tone,stats,...data} of pending){
     let t=findTrack(key)
     if(!t&&key.startsWith('demo'))continue
+    const twin=!t&&f&&await window.twinOf(f);if(twin){moved.set(key,keyOf(twin));if(data.like&&!twin.like){twin.like=true;await write(twin.id,twin);publishTrack(twin)}continue}
     const next=t?{...t,like:t.like||data.like,meta:t.meta||data.meta}:{...data,id:'remote:'+key,key,date:Date.now(),source:'De reconectat'}
     if(f&&missing(next)){next.file=f;next.source='Import local'}
+    if(next.cloud&&missing(next))await window.placeCloud?.(next)
     await write(next.id,next)
     if(t)Object.assign(t,next);else tracks.push(next)
     if(marks&&!getData('marks_'+key))put('marks_'+key,marks,false)
@@ -630,9 +643,9 @@ function backup(){
     if(Number.isFinite(eq.amount)&&eq.amount>=0&&eq.amount<=1.5)eqAmount=eq.amount
     applyMode(eq.mode)
    }
-   for(const p of lists)if(!getData(p.id))put(p.id,{keys:p.keys,name:p.name,...(typeof p.cover==='string'&&p.cover.startsWith('data:image/jpeg;base64,')?{cover:p.cover}:{})})
+   for(const p of lists)if(!getData(p.id))put(p.id,{keys:[...new Set(p.keys.map(at))],name:p.name,...(typeof p.cover==='string'&&p.cover.startsWith('data:image/jpeg;base64,')?{cover:p.cover}:{})})
    window.restoreActivity?.(activity)
-   if(playback&&!getData('playback')&&a.paused){put('playback',playback);restore()}else render()
+   if(playback&&!getData('playback')&&a.paused){put('playback',{...playback,track:at(playback.track),queue:[...new Set(playback.queue.map(at))],recent:[...new Set(playback.recent.map(at))]});restore()}else render()
    notify('Restaurare finalizată.')
   }catch{notify(started?'Restaurare incompletă. Verifică spațiul disponibil.':'Copie invalidă.')}
   input.value=''

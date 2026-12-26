@@ -493,6 +493,7 @@ body.focusMode.idle{cursor:none}
 /* One menu for everything, short pages, large targets */
 #studio>.line{position:sticky;top:-26px;z-index:3;margin:-26px -26px 0;padding:18px 18px 12px 26px;background:#222224;gap:10px}
 #studio>.line h2{flex:1;font-size:23px}
+#studioHeading:focus{outline:none}
 #studioBack{color:var(--gold);padding:10px 12px 10px 0;font-size:15px;min-height:44px;white-space:nowrap}
 dialog>.line>button:last-child{min-width:44px;min-height:44px}
 #closeStudio{font-size:24px}

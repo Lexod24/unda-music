@@ -2,7 +2,7 @@
  const installed=document.documentElement.dataset.version
  const badge=$('versionButton')
  badge.textContent='v'+installed
- badge.setAttribute('aria-label','Unda '+installed+' • Verifică actualizările')
+ badge.setAttribute('aria-label','v'+installed+' • Verifică actualizările')
  badge.onclick=()=>{$('profileBox').showModal();$('checkUpdates').click()}
  const panel=$('upgrade'),checkButton=$('checkUpdates'),apply=$('applyUpdate')
  const status=text=>$('checkState').textContent='Unda '+installed+' · '+text

@@ -306,7 +306,7 @@
  function display(){
   const active=!!(visual&&localTrack)
   toggle.disabled=!localTrack||!pen
-  toggle.title=localTrack?'Schimbă afișajul':'Spectrul este disponibil pentru fișiere importate și demo'
+  toggle.title=localTrack?'Schimbă afișajul':'Spectrul este disponibil pentru fișiere importate'
   toggle.setAttribute('aria-pressed',String(active))
   toggle.querySelector('span').textContent=active?'Copertă':'Spectru'
   $('cover').hidden=active;canvas.hidden=$('styleView').hidden=!active;label()

@@ -8,7 +8,7 @@
  const connected=()=>!!direct.webkitCurrentPlaybackTargetIsWireless
  let ready=false,busy=false,previous,listener
  function urlFor(t){
-  if(!t?.src||t.file)return null
+  if(!t?.src||t.file||t.cloud)return null
   let u
   try{u=new URL(t.src,location.href)}catch{return null}
   if(u.protocol!=='https:'||u.username||u.password||/^(localhost|127\.|\[::1\])/.test(u.hostname))return null
@@ -38,7 +38,7 @@
   const allowed=window.singleTrack?1:queue.filter(urlFor).length
   const mobile=/Android/i.test(navigator.userAgent)
   const guide=ios?'Pe iPhone și iPad, Google Cast nu este disponibil în aplicația web. Folosește AirPlay sau Bluetooth.':mobile?'Pe Android, alege receptorul în Google Home și transmite sunetul sau ecranul dispozitivului.':'Pe calculator deschide Unda în Chrome. În meniul ⋮ alege Transmite, salvează și distribuie → Transmite → Surse → Transmite fila. Alege televizorul din aceeași rețea Wi-Fi.'
-  $('castInfo').textContent=!current?'Selectează o piesă.':!urlFor(current)?(current.file?'Fișier importat, inclusiv din cloud. ':'Este necesar un link audio direct. ')+guide:!supportsCast?guide:(window.singleTrack?'Se trimite doar linkul piesei curente.':'Se pot trimite '+allowed+' din '+queue.length+' linkuri HTTPS.')+' Linkurile includ parametrii lor. Alege un receptor de încredere, cu acces direct la fișiere. Activarea încarcă Google Cast.'
+  $('castInfo').textContent=!current?'Selectează o piesă.':!urlFor(current)?(playsHere(current)?'Fișier importat, inclusiv din cloud. ':'Este necesar un link audio direct. ')+guide:!supportsCast?guide:(window.singleTrack?'Se trimite doar linkul piesei curente.':'Se pot trimite '+allowed+' din '+queue.length+' linkuri HTTPS.')+' Linkurile includ parametrii lor. Alege un receptor de încredere, cu acces direct la fișiere. Activarea încarcă Google Cast.'
   sink.hidden=!canChoose||connected()
   scan()
  }

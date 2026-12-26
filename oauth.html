@@ -1,0 +1,5 @@
+<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Unda</title><style>body{background:#0c0d0f;color:#efe9df;font:17px system-ui;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px}a{color:#efd09d}</style><p>Conectarea este gata. Poți închide această fereastră și reveni în Unda.<br><br><a href="./">Deschide Unda</a></p><script>
+// Hands the answer of the cloud service to the open app and disappears.
+try{localStorage.undaOauth=location.search;history.replaceState(null,'','oauth.html');new BroadcastChannel('unda-oauth').postMessage(1)}catch{}
+setTimeout(()=>{if(window.opener||window.name==='unda-oauth')window.close();else location.replace('./')},400)
+</script></html>

@@ -46,13 +46,13 @@ window.importBeside=async files=>{
 }
 const read=new WeakMap()
 async function details(t){
- if(!t?.file)return null
+ if(!fileOf(t))return null
  if(read.has(t))return read.get(t)
- const id='x1_'+keyOf(t),mark=stamp(t.file)
+ const id='x1_'+keyOf(t),mark=stamp(fileOf(t))
  try{const saved=await tagCache('readonly',s=>s.get(id));if(saved?.id===mark){read.set(t,saved.value);return saved.value}}catch{}
  let value={chapters:[],lyrics:null}
  try{
-  const d=await window.readDetails(t.file),timed=d.lyrics.find(l=>l.lines.length>1),words=d.lyrics.map(l=>l.text).find(x=>x.trim())
+  const d=await window.readDetails(fileOf(t)),timed=d.lyrics.find(l=>l.lines.length>1),words=d.lyrics.map(l=>l.text).find(x=>x.trim())
   // A timed text may also be kept as one plain field.
   const own=words&&parseLyrics(words)
   value={chapters:tidy(d.chapters),lyrics:own?.lines?own:timed?{lines:timed.lines.map(x=>({at:x.at,text:clean(x.text)}))}:own||null}
@@ -75,7 +75,7 @@ window.stepChapter=step=>{
  const s=clock(),i=indexAt(list,s)
  seekTo(step>0?list[i+1]?.at??s:i<0?0:s-list[i].at>4?list[i].at:list[Math.max(0,i-1)].at);drawBar()
 }
-const long=t=>!!t?.file&&lengthOf(t)>=600
+const long=t=>!!fileOf(t)&&lengthOf(t)>=600
 let search=null,shownBar=''
 function drawBar(){
  const t=current,list=t?chaptersOf(t):[],bar=$('chapterBar'),mine=!!search&&search.track===t,offer=!list.length&&(mine||long(t)&&!recordOf(t)&&!window.castPlayer)
@@ -87,22 +87,27 @@ function drawBar(){
 }
 $('chapPrev').onclick=()=>window.stepChapter(-1);$('chapNext').onclick=()=>window.stepChapter(1)
 $('chapName').onclick=()=>chaptersOf(current).length||search?show('Capitole'):detect(current)
-// Long MP3 files are decoded in slices. A locked screen pauses the work.
+// The recording comes in pieces of a minute. A locked screen pauses the work.
 async function* pieces(t){
  const decode=async b=>{const x=await new OfflineAudioContext(1,1,8000).decodeAudioData(b),n=x.numberOfChannels,y=x.getChannelData(0).slice();if(n>1){const z=x.getChannelData(1);for(let i=0;i<y.length;i++)y[i]=(y[i]+z[i])/2}return y}
- const file=t.file
- if(/\.mp3$/i.test(file.name)){
-  const h=new Uint8Array(await file.slice(0,10).arrayBuffer()),begin=h[0]===73&&h[1]===68&&h[2]===51?10+((h[6]&127)<<21|(h[7]&127)<<14|(h[8]&127)<<7|h[9]&127):0
-  for(let at=begin,size=1<<20;at<file.size;at+=size){
+ const file=fileOf(t),cut=await window.openPieces(file,{seconds:60,length:lengthOf(t)}).catch(()=>null)
+ if(cut){
+  // A damaged minute is counted as silence, so that the later chapters keep their place.
+  const each=(cut.seconds||lengthOf(t)||60*cut.count)/cut.count,most=Math.max(1,cut.count*.2);let bad=0
+  for(let i=0;i<cut.count;i++){
    while(document.hidden)await new Promise(r=>document.addEventListener('visibilitychange',r,{once:true}))
-   try{yield [await decode(await file.slice(at,at+size).arrayBuffer()),Math.min(1,(at+size)/file.size)]}catch{if(at+size<file.size)throw Error('decode')}
+   let data=null
+   try{const x=await cut.get(i);if(x)data=await decode(x.buffer)}catch{}
+   if(!data&&++bad>most)break
+   yield [data||new Float32Array(Math.round(each*8000)),(i+1)/cut.count]
    await new Promise(r=>setTimeout(r,15))
   }
- }else{
-  // The whole recording is in memory here, so a phone gets a lower limit.
-  if(lengthOf(t)>(direct.captureStream?10800:4500)||file.size>4e8)throw Error('size')
-  yield [await decode(await file.arrayBuffer()),1]
+  if(bad<=most)return
+  if(bad<cut.count&&cut.count>3)throw Error('decode')
  }
+ // The whole recording is in memory here, so a phone gets a lower limit.
+ if(lengthOf(t)>(direct.captureStream?10800:4500)||file.size>4e8)throw Error('size')
+ yield [await decode(await file.arrayBuffer()),1,true]
 }
 function listFrom(t,found,count){
  const old=chaptersOf(t),picked=found.slice(0,count).map(x=>x.at).sort((x,y)=>x-y)
@@ -110,12 +115,13 @@ function listFrom(t,found,count){
 }
 async function detect(t){
  if(search)return notify('Se analizează deja o piesă.')
- if(!t?.file)return notify('Detectarea funcționează pentru fișierele de pe acest dispozitiv.')
+ if(!fileOf(t))return notify(t?.cloud?'Alege „Descarcă pe dispozitiv” din meniul piesei, apoi detectează capitolele.':'Detectarea funcționează pentru fișierele de pe acest dispozitiv.')
  const job=search={track:t,done:0},worker=new Worker('chapters.js');drawBar();if(pageOpen('Capitole'))show('Capitole')
  try{
   worker.postMessage({cmd:'start'})
-  for await(const [data,done] of pieces(t)){
+  for await(const [data,done,whole] of pieces(t)){
    if(!tracks.includes(t))throw Error('gone')
+   if(whole)worker.postMessage({cmd:'start'})
    worker.postMessage({cmd:'add',data},[data.buffer]);job.done=Math.min(99,Math.round(done*100));drawBar()
    const o=$('chapterProgress');if(o)o.textContent='Se analizează · '+job.done+'%'
   }
@@ -124,7 +130,7 @@ async function detect(t){
   const d=lengthOf(t),k=d&&Math.abs(d/heard-1)<.04?d/heard:1,fixed=found.slice(0,80).map(x=>({at:Math.round(x.at*k*10)/10,strength:x.strength})),count=fixed.filter(x=>x.strength>=LIMIT).length
   setChapters(t,{from:'auto',found:fixed,list:listFrom(t,fixed,count)})
   message(count?'Capitole găsite: '+(count+1):'Nu am găsit schimbări clare. Poți adăuga capitole manual.')
- }catch(e){message(e.message==='size'?'Fișierul este prea mare pentru analiză pe acest dispozitiv.':e.message==='gone'?'':'Analiza nu a reușit pentru acest fișier.')}
+ }catch(e){message(e.message==='size'?'Formatul acestui fișier nu poate fi citit pe bucăți, iar întreg este prea mare pentru acest dispozitiv.':e.message==='gone'?'':'Dispozitivul nu poate citi acest fișier'+(/\.\w+$/.test(fileOf(t).name)?' '+fileOf(t).name.split('.').pop().toUpperCase():'')+'. Capitolele se pot adăuga manual.')}
  finally{worker.terminate();search=null;drawBar();if(pageOpen('Capitole'))show('Capitole')}
 }
 // A plain button: the file field of a browser speaks its own language.
@@ -132,7 +138,7 @@ function chooser(label,accept,change){
  const file=el('input','',panel);file.type='file';file.accept=accept;file.ariaLabel=label;file.hidden=true;file.onchange=()=>file.files[0]&&change(file.files[0])
  act(label,()=>file.click())
 }
-const pageOpen=name=>$('studio').open&&$('studioHeading').textContent===name
+const pageOpen=name=>$('studio').open&&window.studioPage===name
 views['Capitole']=()=>{
  const t=current;if(!t)return note('Pornește o piesă pentru a vedea capitolele.')
  const own=recordOf(t),list=(own?.list||read.get(t)?.chapters||[]).map(c=>({...c})),save=next=>{setChapters(t,{...own,from:own?.from||'own',list:tidy(next)})},again=()=>show('Capitole')
@@ -149,7 +155,7 @@ views['Capitole']=()=>{
  })
  if(own?.found?.length&&!search)range('Număr de capitole',1,own.found.length+1,Math.min(own.list.length,own.found.length+1),v=>{setChapters(t,{...own,list:listFrom(t,own.found,v-1)});clearTimeout(wait);wait=setTimeout(()=>{if(pageOpen('Capitole')&&t===current){const y=$('studio').scrollTop;again();$('studio').scrollTop=y}},450)})
  if(t===current&&!window.castPlayer)act('Adaugă capitol la '+fmt(clock()),()=>{const at=clock();if(t!==current)return;save([...(list.length||at<1?list:[{at:0,name:''}]),{at,name:''}]);again()})
- if(t.file&&!search)act(own?.found?'Detectează din nou':'Detectează capitolele',()=>detect(t),panel).className=list.length<2?'primary':''
+ if((fileOf(t)||t.cloud)&&!search)act(own?.found?'Detectează din nou':'Detectează capitolele',()=>detect(t),panel).className=list.length<2?'primary':''
  chooser('Importă dintr-un fișier CUE','.cue',async f=>{
   try{const parts=parseCue(await textOf(f)),part=parts.find(p=>base(p.name)===base(t.file?.name||''))||parts[0];if(!(part?.list.length>1))throw 0;setChapters(t,{from:'cue',list:part.list});again();notify('Capitole importate: '+part.list.length)}catch{notify('Fișierul CUE nu conține capitole valide.')}
  })

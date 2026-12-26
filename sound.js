@@ -81,7 +81,7 @@ dialog.addEventListener('close',()=>original(false))
 const few=['Original','Bas cald','Voce','Rock','Pop','Căști']
 function brief(on){
  dialog.classList.toggle('brief',on)
- for(const b of $('modes').children)b.classList.toggle('extra',!few.includes(b.textContent))
+ for(const b of $('modes').children)b.classList.toggle('extra',!few.includes(b.dataset.mode))
  $('eqAll').textContent=cfg.eq.some(Boolean)||cfg.virtualBass||cfg.crossfeed||cfg.bass||cfg.amp||cfg.tuning?'Reglaje complete · unele sunt active':'Reglaje complete'
 }
 window.wholeEqualizer=()=>brief(false)

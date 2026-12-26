@@ -5,7 +5,8 @@ drawIcons()
 // Windows further down the page are not read yet.
 document.addEventListener('DOMContentLoaded',drawIcons)
 let tracks=[],queue=[],current,tab=0,blob,db,folderHandle,installEvent
-const demos=['Ultima lumină','Maree','Flori de mai','Dune'].map((name,i)=>({id:'demo'+i,name,src:i+'.flac',art:i,source:'Unda • Demo',duration:24}))
+// The library starts empty. Songs come only from the listener; tests bring their own.
+const demos=window.undaSamples||[],retired=t=>!demos.length&&/^demo[0-3]$/.test(t?.id||t)
 const fmt=n=>isFinite(n)?(n>=3600?Math.floor(n/3600)+':'+String(Math.floor(n/60)%60).padStart(2,'0'):Math.floor(n/60))+':'+String(Math.floor(n%60)).padStart(2,'0'):'–:––'
 function message(t){$('msg').textContent=t}
 const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
@@ -25,6 +26,7 @@ async function readLibrary(database){
  return items.map(restoreFile)
 }
 async function write(key,value){
+ if(value?.copy){const {copy,...rest}=value;value=rest}
  if(!value?.file)return putRecord(key,value)
  if(!binaryFiles){
   try{return await putRecord(key,value)}
@@ -43,17 +45,22 @@ function putRecord(key,value){
 }
 const save=t=>write(t.id,t).catch(()=>message('Nu am putut salva modificările local.'))
 async function init(){
+ try{
  let op=indexedDB.open(userId?'unda-'+userId:'unda',1)
  op.onupgradeneeded=()=>op.result.createObjectStore('data')
- try{
  db=await request(op)
  let data=await readLibrary(db)
  folderHandle=data.find(x=>x.kind==='directory')
  tracks=data.filter(x=>x.id).sort((x,y)=>y.date-x.date)
  for(let t of demos)if(!tracks.some(x=>x.id===t.id))tracks.push(t)
  tracks=tracks.filter(t=>!t.deleted)
- for(let t of tracks)if(t.id.startsWith('demo'))t.src=t.art+'.flac'
- }catch{tracks=demos;message('Stocarea locală nu este disponibilă.')}
+ if(demos.length){for(let t of tracks)if(t.id.startsWith('demo'))t.src=t.art+'.flac'}
+ else for(const t of data.filter(retired)){
+  // Earlier versions came with four sample songs. One that was given a file is the listener's.
+  if(t.file&&!t.deleted){delete t.src;continue}
+  tracks=tracks.filter(x=>x!==t);write(t.id).catch(()=>{})
+ }
+ }catch{tracks=[...demos];message('Stocarea locală nu este disponibilă.')}
  updateFolder();await startLibrary()
 }
 function visible(){
@@ -70,12 +77,19 @@ function announceTrack(t){
  ms.metadata=new MediaMetadata({title:name,artist:artist||t.source,album:album||'Unda',artwork:[{src:new URL(art,location.href).href,sizes:'512x512'}]})
 }
 function favorite(t){t.like=!t.like;save(t);publishTrack(t);render()}
+// The first music, wherever it came from, is ready in the player.
+function firstSong(){
+ if(current||restoring)return
+ if(!queue.some(t=>!missing(t)))queue=tracks.slice()
+ const t=queue.find(t=>!missing(t));if(t)select(t,false)
+}
 function render(){
  $('count').textContent=tracks.length+(tracks.length===1?' piesă':' piese')
  $('like').classList.toggle('liked',!!current?.like)
  drawTools();const list=visible()
- scanTags()
+ scanTags();if(!current&&!restoring&&tracks.some(t=>!missing(t)))queueMicrotask(firstSong)
  $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Marchează cu ♡ piesele preferate.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Nu urmează nicio piesă.')+'</p>'
+ if(!tracks.length){$('rows').replaceChildren();window.welcome?.($('rows'))}
  // Rows are added in pages. The page count survives a refresh of the same view.
  const view=[tab,chosen,$('query').value,window.collectionLabel?.()].join('|')
  if(view!==shownView){shownView=view;shownRows=PAGE}
@@ -124,15 +138,16 @@ function select(t,start=true,offset=0,prepared=false){
  current=t;route();describe(t);$('song').textContent=t?.name||'Nicio piesă';$('artist').textContent=t?.source||''
  $('cover').src=(t?.art||0)+'.jpg';if(t)paintTrack(t)
  if(!t||missing(t)){$('play').innerHTML=I.Play;$('play').ariaLabel='Redă';if(t)message('Apasă Redă pentru a reconecta piesa.');$('duration').textContent='–:––';$('elapsed').textContent='0:00';a.removeAttribute('src');a.load();if(ms)ms.metadata=null;render();return}
- message('');if(!prepared)a.src=t.file?(blob=URL.createObjectURL(t.file)):t.src
+ message('');if(!prepared&&window.cloudSource?.(t)==='whole'){a.removeAttribute('src');a.load();render();bringCloud(t,start,offset);return}
+ if(!prepared)a.src=fileOf(t)?(blob=URL.createObjectURL(fileOf(t))):t.src
  $('duration').textContent=fmt(t.duration);$('seek').value=0;render()
  if(offset>0)a.currentTime=offset; if(start)resume()
  if(prepared){a.onloadedmetadata();a.onplay()}
 }
-function resume(automatic){if(window.beforeStart?.(automatic===true)===false)return;if(a.paused&&!window.castPlayer&&!document.hidden)window.renewSound?.();if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)graph.ctx.resume().catch(fallbackAudio);if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
+function resume(automatic){if(window.beforeStart?.(automatic===true)===false)return;if(a.paused&&!window.castPlayer&&!document.hidden)window.renewSound?.();if(window.castPlayer)return window.castPlayer.play();if(current&&missing(current))return reconnect(current);if(a===processed)wakeEngine();if(current)a.play().catch(e=>{if(e.name!=='AbortError')message('Redare indisponibilă. Verifică formatul, linkul sau conexiunea.')})}
 function move(n){if(window.castPlayer)return window.castPlayer.step(n);for(let i=1;i<=queue.length;i++){let t=queue[(queue.indexOf(current)+i*n+queue.length)%queue.length];if(!missing(t))return select(t)}}
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1)
-$('play').onclick=()=>window.castPlayer?window.castPlayer.toggle():a.paused?resume():a.pause()
+$('play').onclick=()=>!current&&!window.castPlayer?$('add').click():window.castPlayer?window.castPlayer.toggle():a.paused?resume():a.pause()
 $('like').onclick=()=>current&&favorite(current)
 let repeatMode='off',orderedQueue=null
 function indicate(id,enabled,label){
@@ -209,7 +224,7 @@ player.onended=()=>{
  else if(repeatMode==='all'&&queue.some(playable))select(queue.find(playable))
  else remember(false,0)
 }
-player.onerror=()=>player===a&&current&&message('Fișier inaccesibil sau format incompatibil.')
+player.onerror=async()=>{const t=current;if(player===a&&t&&a.getAttribute('src')&&!await window.cloudError?.(t)&&t===current)message('Fișier inaccesibil sau format incompatibil.')}
 }
 const lockButtons=()=>{
 if(ms)for(let [action,handler] of Object.entries({play:resume,pause:()=>window.castPlayer?window.castPlayer.pause():a.pause(),nexttrack:()=>move(1),previoustrack:()=>move(-1),seekto:e=>seekTo(e.seekTime),stop:()=>{if(window.castPlayer)return window.castPlayer.stop();a.pause();seekTo(0)}})){
@@ -226,7 +241,10 @@ tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(x=>x.classList.toggle('on'
 $('add').onclick=()=>{$('error').textContent='';$('modal').showModal()}
 $('choose').onclick=()=>$('files').click()
 function updateFolder(){if(folderHandle){$('refresh').hidden=false;$('refresh').style.display='flex';$('refresh').textContent='Actualizează • '+folderHandle.name}}
-async function importMusic(files,links='',handle){
+// One import at a time: two at once could add the same song twice.
+let importing=Promise.resolve()
+function importMusic(...x){return importing=importing.then(()=>importNow(...x))}
+async function importNow(files,links='',handle){
  let items=[],bad=0,lists=[],beside=[]
  function parse(text){
  let title=''
@@ -250,9 +268,12 @@ async function importMusic(files,links='',handle){
  items.push({file:f,name:f.name.replace(/\.[^.]+$/,''),source:handle?.name||'Import local',id:'file:'+ (f.webkitRelativePath||f.name)+':'+f.size+':'+f.lastModified})
  }
  if(!items.length&&!lists.length&&!beside.length)throw Error('Alege fișiere audio sau linkuri HTTPS valide.')
- let added=[],date=Date.now()
+ let added=[],date=Date.now(),twice=0;const twins=new Map()
  for(let item of items){
- if(tracks.some(t=>t.id===item.id))continue
+ // Same name, size and date in two folders may still be two songs: the content decides.
+ const taken=tracks.find(t=>t.id===item.id),twin=item.file?await window.twinOf(item.file):taken
+ if(!twin&&taken)item.id+=':'+crypto.randomUUID()
+ if(twin){twice++;if(item.file){twins.set(item.file.name,twin);await window.giveFile?.(twin,item.file)}continue}
  Object.assign(item,{art:tracks.length%4,date:date--})
  item.key=crypto.randomUUID();await write(item.id,item);tracks.push(item);publishTrack(item);added.push(item)
  }
@@ -261,16 +282,17 @@ async function importMusic(files,links='',handle){
   const keys=[]
   for(const path of list.lines){
    const matches=tracks.filter(t=>t.src===path||t.file?.name===path.split(/[\\/]/).pop())
+   const twin=twins.get(path.split(/[\\/]/).pop());if(!matches.length&&twin)matches.push(twin)
    if(matches.length===1)keys.push(keyOf(matches[0]));else bad++
   }
-  if(keys.length)put('p_'+crypto.randomUUID(),{name:list.name,keys})
+  if(keys.length)put('p_'+crypto.randomUUID(),{name:list.name,keys:[...new Set(keys)]})
  }
  if(handle){await write('folder',handle);folderHandle=handle;updateFolder()}
  $('urls').value='';$('modal').close();$('query').value='';window.resetCollection?.();tabs[0].click()
  if(a.paused&&added.length&&!getData('playback')){queue=tracks.slice();select(added[0],false)}else queue.push(...added)
  if(added.length)navigator.storage?.persist?.().catch(()=>{})
  const matched=beside.length?await window.importBeside(beside):0;bad+=beside.length-matched
- message('Piese noi: '+added.length+(matched?' • Versuri și capitole: '+matched:'')+(bad?' • Intrări omise: '+bad:''))
+ message('Piese noi: '+added.length+(twice?' • Deja în bibliotecă: '+twice:'')+(matched?' • Versuri și capitole: '+matched:'')+(bad?' • Intrări omise: '+bad:''))
  }catch(e){$('error').textContent=e.message+' Verifică și spațiul local disponibil.';render()}
 }
 $('stream').onclick=()=>importMusic([],$('urls').value)
@@ -347,7 +369,7 @@ try{
 const eqBands=[[110,'Bas'],[300,'Medii joase'],[1000,'Medii'],[3500,'Medii înalte'],[8000,'Înalte']]
 const hz=eqBands.map(([frequency])=>frequency)
 for(let name of Object.keys(presets)){
- let b=document.createElement('button');b.textContent=name;b.onclick=()=>applyMode(name)
+ let b=document.createElement('button');b.textContent=b.dataset.mode=name;b.onclick=()=>applyMode(name)
  $('modes').append(b)
 }
 eqBands.forEach(([,name],i)=>{
@@ -383,7 +405,7 @@ function tune(g,values,smooth){
 }
 function route(){
  let target=direct
- const local=!!(current&&(current.file||current.id.startsWith('demo')))
+ const local=playsHere(current)
  if(!forceDirect&&(mode!=='Original'||window.extraEnabled?.()||!direct.captureStream)&&local){
  try{
  if(!graph){
@@ -430,10 +452,10 @@ function drawEqCurve(){
 function showMode(){
  drawEqCurve();const tone=toneValues()
  window.drawTone?.()
- const external=current&&!current.file&&!current.id.startsWith('demo')
+ const external=current&&!playsHere(current)
  $('profile').textContent=external?'Original':mode
  $('advice').textContent=external?'Link extern • Redare directă. Reglajele se aplică pieselor importate.':mode==='Original'?'Sunet original. La schimbarea profilului, volumul rămâne constant, pentru o comparație corectă.':'Volumul se egalizează automat. Ține apăsat pentru comparația cu originalul.'
- ;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)))
+ ;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
  ;[...$('bands').children].forEach((label,i)=>{
  const v=tone[i]
  label.querySelector('input').setAttribute('aria-valuetext',v+' dB');label.querySelector('input').value=v;fillSlider(label.querySelector('input'));label.querySelector('output').value=(v>0?'+':'')+v+' dB'
@@ -456,12 +478,14 @@ function fallbackAudio(){
  if(window.audioInterrupted?.())return
  bypassEffects('Procesarea audio s-a oprit. Redare directă.')
 }
+// An engine that was replaced meanwhile must not switch off the effects of the new one.
+function wakeEngine(){const engine=graph;engine.ctx.resume().catch(()=>{if(engine===graph)fallbackAudio()})}
 function applyMode(name,temporary=false){
  if(!temporary){forceDirect=false;suspendedMode=''}
  const old=a,playing=!a.paused,t=a.currentTime,src=a.src
  mode=name;route()
  if(old!==a&&src){a.src=src;a.currentTime=t;if(playing)resume()}
- if(graph&&a===processed)graph.ctx.resume().catch(fallbackAudio)
+ if(graph&&a===processed)wakeEngine()
  if(!temporary)try{localStorage.undaSound=JSON.stringify({mode,manual:presets.Manual,amount:eqAmount})}catch{}
 }
 $('sound').onclick=()=>$('settings').showModal()
@@ -477,9 +501,9 @@ function describe(t){
  if(!t)return set('Fără sursă')
  if(t.id.startsWith('demo'))return set('FLAC · 16 biți · 48 kHz · Stereo',48000)
  if(missing(t))return set('Sursă de reconectat')
- if(!t.file)return set('Link extern')
+ if(!fileOf(t))return set(t.cloud?t.source+' · redare directă':'Link extern')
  set('Analiză audio…')
- readFormat(t.file).then(f=>set([f.codec||f.container,f.lossless&&f.bitsPerSample&&f.bitsPerSample+' biți',f.sampleRate&&f.sampleRate/1000+' kHz',!f.lossless&&f.bitrate&&Math.round(f.bitrate/1000)+' kbps',f.numberOfChannels===2?'Stereo':f.numberOfChannels===1?'Mono':''].filter(Boolean).join(' · ')||'Format necunoscut',f.sampleRate)).catch(()=>set('Format necunoscut'))
+ readFormat(fileOf(t)).then(f=>set([f.codec||f.container,f.lossless&&f.bitsPerSample&&f.bitsPerSample+' biți',f.sampleRate&&f.sampleRate/1000+' kHz',!f.lossless&&f.bitrate&&Math.round(f.bitrate/1000)+' kbps',f.numberOfChannels===2?'Stereo':f.numberOfChannels===1?'Mono':''].filter(Boolean).join(' · ')||'Format necunoscut',f.sampleRate)).catch(()=>set('Format necunoscut'))
 }
 
 eachPlayer(bindPlayer)

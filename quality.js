@@ -3,9 +3,9 @@ const {cfg,pages,views,panel,persist,show,notify,el,act,title,note,field,choice,
 const TARGET=-14,CEILING=-1
 const known=new WeakMap(),busy=new Map()
 const db1=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',')
-const local=t=>!!t&&(!!t.file||t.id.startsWith('demo'))
+const local=t=>!!t&&(!!fileOf(t)||t.id.startsWith('demo'))
 
-// --- Measurement. Long MP3 files are read in slices, to keep memory low.
+// --- Measurement. Long recordings are read in pieces, to keep memory low.
 let worker,chain=Promise.resolve(),job=0
 function measure(pieces){
  worker??=new Worker('analyzer.js')
@@ -21,20 +21,19 @@ function measure(pieces){
 const decode=buffer=>new OfflineAudioContext(2,1,48000).decodeAudioData(buffer)
 const copy=(b,from=0)=>Array.from({length:Math.min(2,b.numberOfChannels)},(_,c)=>b.getChannelData(c).slice(from))
 async function* slices(t){
- const file=t.file||await (await fetch(t.src)).blob(),length=meta(t).duration
- if(/\.mp3$/i.test(t.file?.name||'')){
-  const head=new Uint8Array(await file.slice(0,10).arrayBuffer())
-  const begin=head[0]===73&&head[1]===68&&head[2]===51?10+((head[6]&127)<<21|(head[7]&127)<<14|(head[8]&127)<<7|head[9]&127):0
-  const size=1<<20,total=Math.ceil((file.size-begin)/size),count=Math.min(total,24)
-  let good=0
+ const file=fileOf(t)||await (await fetch(t.src)).blob(),length=meta(t).duration||0
+ const cut=!length||length>600||file.size>12e7||/\.mp3$/i.test(fileOf(t)?.name||'')?await window.openPieces(file,{seconds:45,length}).catch(()=>null):null
+ let good=0
+ if(cut){
+  // All of a usual song; of a long mix, 24 places spread over it.
+  const count=Math.min(cut.count,24)
   for(let i=0;i<count;i++){
    if(document.hidden)throw LATER
-   const from=begin+(total===count?i*size:Math.floor((file.size-begin-size)*i/(count-1)))
-   try{const b=await decode(await file.slice(from,from+size).arrayBuffer());good++;yield copy(b,i?2400:0)}catch{}
+   try{const x=await cut.get(cut.count===count?i:Math.floor(i*(cut.count-1)/(count-1)));if(x){const b=await decode(x.buffer);good++;yield copy(b,i?2400:0)}}catch{}
    await new Promise(r=>setTimeout(r,20))
   }
-  if(!good)throw Error('decode')
- }else{
+ }
+ if(!good){
   if(!length||length>600||file.size>12e7)throw Error('size')
   yield copy(await decode(await file.arrayBuffer()))
  }
@@ -64,7 +63,7 @@ window.forgetQuality=t=>{known.delete(t);window.forgetSound?.(t);tagCache('readw
 // --- One fixed gain per track. Dynamics stay as mastered. Quiet tracks are
 // raised only as far as their own peaks allow.
 window.levelOf=t=>{
- if(!cfg.auto||!t?.file)return 0
+ if(!cfg.auto||!fileOf(t))return 0
  const q=known.get(t)
  if(Number.isFinite(q?.lufs)&&Number.isFinite(q.peak)){
   const wanted=TARGET-q.lufs
@@ -124,8 +123,9 @@ async function follow(){
  window.applyLevels?.(fresh)
  if(dialogPage()==='Calitate')show('Calitate')
  const next=queue.slice(queue.indexOf(t)+1).find(x=>!missing(x))
- if(next?.file&&!document.hidden)analyse(next)
+ if(fileOf(next)&&!document.hidden)analyse(next)
 }
+window.followNow=()=>follow()
 const dialogPage=()=>$('studio').open&&$('studioTabs').querySelector('.on')?.textContent
 eachPlayer(p=>{p.addEventListener('playing',()=>{if(p===a)follow()})})
 
@@ -141,7 +141,7 @@ function verdict(t){
   const range=q.peak-q.lufs
   lines.push(['Nivel',db1(q.lufs)+' LUFS'],['Dinamică',range.toFixed(1).replace('.',',')+' dB · '+(range>=14?'foarte bună':range>=10?'bună':range>=8?'redusă':'foarte comprimată la masterizare')])
   lines.push(['Vârf real',db1(q.peak)+' dBTP'+(q.peak>0?' · depășește limita digitală':'')])
-  if(t.file)lines.push(['Ajustare volum',cfg.auto?db1(levelOf(t))+' dB, fix pe toată piesa':'oprită'])
+  if(fileOf(t))lines.push(['Ajustare volum',cfg.auto?db1(levelOf(t))+' dB, fix pe toată piesa':'oprită'])
  }
  return lines
 }

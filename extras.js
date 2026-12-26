@@ -7,11 +7,8 @@ const toast=$('toast');let pending=null
 window.flushRemoval=async()=>{
  if(!pending)return
  const {items,timer}=pending;pending=null;clearTimeout(timer);toast.hidden=true
- for(const {t} of items)try{
-  await write(t.id,t.id.startsWith('demo')?{id:t.id,deleted:true}:undefined)
-  await write('wave_'+keyOf(t),undefined);await write('lyrics_'+keyOf(t),undefined)
-  releaseArt(t);forget(t)
- }catch{message('O piesă nu a putut fi eliminată din stocare.')}
+ const list=items.map(i=>i.t);for(const t of list)releaseArt(t)
+ if(await erase(list))message('O piesă nu a putut fi eliminată din stocare.')
 }
 window.removeTracks=async list=>{
  await flushRemoval()
@@ -22,11 +19,12 @@ window.removeTracks=async list=>{
  if(gone.has(current))select(queue[0],false);else render()
  toast.querySelector('span').textContent=list.length===1?'Piesă eliminată':list.length+' piese eliminate'
  toast.hidden=false
- pending.timer=setTimeout(flushRemoval,8000)
+ try{localStorage.setItem(goneMark(),JSON.stringify(list.map(keyOf)))}catch{}
+ pending.timer=setTimeout(flushRemoval,list.length>20?15000:8000)
 }
 toast.querySelector('button').onclick=()=>{
  if(!pending)return
- const {items,timer,wasQueue,wasCurrent,at}=pending;pending=null;clearTimeout(timer);toast.hidden=true
+ const {items,timer,wasQueue,wasCurrent,at}=pending;pending=null;clearTimeout(timer);toast.hidden=true;try{localStorage.removeItem(goneMark())}catch{}
  for(const {t,index} of items)tracks.splice(index,0,t)
  const added=queue.filter(t=>!wasQueue.includes(t))
  queue=wasQueue.concat(added)
@@ -45,6 +43,7 @@ window.selectionTools=box=>{
  button(box,'Toate',()=>{const all=visible();if(all.every(t=>picked.has(t)))picked.clear();else all.forEach(t=>picked.add(t));render();mark()})
  if(!window.castPlayer)run('Redă la urmă',list=>{const rest=list.filter(t=>t!==current&&!missing(t));queue=queue.filter(t=>!rest.includes(t)).concat(rest);resetShuffle();remember(false);endSelection();message('Adăugate la urmă: '+rest.length)})
  run('În playlist',list=>toPlaylist(list))
+ if(window.cloudLacks?.().length)run('Descarcă',list=>{endSelection();window.downloadSongs(list)})
  run('Favorite',list=>{for(const t of list)if(!t.like){t.like=true;save(t);publishTrack(t)}endSelection()})
  if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+(list.length===1?'o piesă':list.length+' piese')+' din bibliotecă?')){endSelection();removeTracks(list)}})
  button(box,'Gata',endSelection)
@@ -83,10 +82,11 @@ window.listTools=(box,id,l)=>{
 window.audioDetails=async t=>{
  show('Bibliotecă');panel.replaceChildren();title(meta(t).name)
  const row=(k,v)=>v&&note(k+' · '+v)
- if(!t.file){row('Sursă',t.id.startsWith('demo')?'Demo · FLAC 16 biți, 48 kHz':missing(t)?'De reconectat':'Link online, necesită internet');return row('Durată',fmt(meta(t).duration))}
- row('Fișier',t.file.name);row('Mărime',(t.file.size/1048576).toFixed(1).replace('.',',')+' MB · disponibil offline')
+ if(t.cloud)row('Sursă',t.source+(t.file?' · păstrată offline':''))
+ if(!fileOf(t)){if(t.cloud){row('Fișier',t.cloud.name);row('Mărime',(t.cloud.size/1048576).toFixed(1).replace('.',',')+' MB');return row('Durată',fmt(meta(t).duration))}row('Sursă',t.id.startsWith('demo')?'Demo · FLAC 16 biți, 48 kHz':missing(t)?'De reconectat':'Link online, necesită internet');return row('Durată',fmt(meta(t).duration))}
+ row('Fișier',fileOf(t).name);row('Mărime',(fileOf(t).size/1048576).toFixed(1).replace('.',',')+' MB'+(t.file?' · disponibil offline':''))
  try{
-  const f=await readFormat(t.file)
+  const f=await readFormat(fileOf(t))
   if(panel.firstChild?.textContent!==meta(t).name)return
   row('Format',[f.container,f.codec].filter(Boolean).join(' · '));row('Calitate',f.lossless?'Lossless':'Comprimat')
   row('Eșantionare',f.sampleRate&&String(f.sampleRate/1000).replace('.',',')+' kHz');row('Rezoluție',f.bitsPerSample&&f.bitsPerSample+' biți')
@@ -107,11 +107,14 @@ function saveTime(){
 }
 window.logTime=s=>{unsaved+=s;if(unsaved>=15)saveTime()}
 window.logListen=t=>put('history',[{k:keyOf(t),at:Date.now()},...(getData('history')||[])].slice(0,500),false)
+const yearly=()=>Object.keys(state).filter(k=>/^year_\d{4}$/.test(k)&&getData(k))
+window.yearsToSave=()=>Object.fromEntries(yearly().map(k=>[k.slice(5),getData(k)]))
 window.addEventListener('pagehide',saveTime)
 window.restoreActivity=x=>{
  if(!x)return
  if(!getData('history')&&Array.isArray(x.history))put('history',x.history.filter(h=>typeof h?.k==='string'&&Number.isFinite(h.at)).slice(0,500),false)
  if(!getData('days')&&x.days&&typeof x.days==='object')put('days',Object.fromEntries(Object.entries(x.days).filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)),false)
+ for(const [y,l] of Object.entries(x.years&&typeof x.years==='object'?x.years:{}))if(/^\d{4}$/.test(y)&&l&&typeof l==='object'&&!getData('year_'+y))put('year_'+y,Object.fromEntries(Object.entries(l).filter(([k,n])=>k.length<200&&Number.isInteger(n)&&n>0).slice(0,20000)),false)
 }
 views['Statistici']=()=>{
  saveTime()
@@ -119,7 +122,7 @@ views['Statistici']=()=>{
  const total=Object.values(days).reduce((s,v)=>s+v,0),max=Math.max(60,...week.map(d=>days[dayKey(d)]||0))
  title('Timp ascultat');note('Total · '+minutes(total)+' · Ultimele 7 zile · '+minutes(week.reduce((s,d)=>s+(days[dayKey(d)]||0),0)))
  const chart=el('div','',panel,'week')
- for(const d of week){const v=days[dayKey(d)]||0,c=el('div','',chart);c.title=minutes(v);el('i','',c).style.height=Math.round(v/max*90)+'px';el('small',d.toLocaleDateString('ro-RO',{weekday:'short'}),c)}
+ for(const d of week){const v=days[dayKey(d)]||0,c=el('div','',chart);c.title=minutes(v);el('i','',c).style.height=Math.round(v/max*90)+'px';el('small',d.toLocaleDateString(undaLang.locale,{weekday:'short'}),c)}
  const played=tracks.filter(t=>stat(t).plays)
  if(played.length){
   const artists=new Map();for(const t of played){const n=meta(t).artist;if(n)artists.set(n,(artists.get(n)||0)+stat(t).plays)}
@@ -133,12 +136,12 @@ views['Statistici']=()=>{
  if(!history.length)note('O piesă apare aici după 30 de secunde de ascultare sau jumătate din durată.')
  for(const h of history){
   const d=new Date(h.at),k=dayKey(d)
-  if(k!==last){last=k;el('small',k===today?'Azi':k===dayKey(y)?'Ieri':d.toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'}))}
-  note(d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+' · '+meta(h.t).name)
+  if(k!==last){last=k;el('small',k===today?'Azi':k===dayKey(y)?'Ieri':d.toLocaleDateString(undaLang.locale,{weekday:'long',day:'numeric',month:'long'}))}
+  note(d.toLocaleTimeString(undaLang.locale,{hour:'2-digit',minute:'2-digit'})+' · '+meta(h.t).name)
  }
  if(history.length||total)act('Șterge istoricul',()=>{
   if(!confirm('Ștergi istoricul și statisticile? Biblioteca rămâne neschimbată.'))return
-  unsaved=0;put('history',[],false);put('days',{},false)
+  unsaved=0;put('history',[],false);put('days',{},false);for(const k of yearly())put(k,null,false)
   for(const t of tracks)if(getData('stats_'+keyOf(t)))put('stats_'+keyOf(t),{...stat(t),plays:0},false)
   show('Statistici')
  })
@@ -147,7 +150,7 @@ pages.splice(5,0,'Statistici')
 
 // --- Remaining time
 const clock=$('duration')
-clock.tabIndex=0;clock.setAttribute('role','button');clock.setAttribute('aria-label','Durată. Apasă pentru timpul rămas')
+clock.tabIndex=0;clock.setAttribute('role','button');clock.title='Durată. Apasă pentru timpul rămas'
 function remaining(){if(cfg.remaining&&!window.castPlayer&&isFinite(a.duration))clock.textContent='−'+fmt(Math.max(0,a.duration-a.currentTime))}
 clock.onclick=()=>{cfg.remaining=!cfg.remaining;persist();if(isFinite(a.duration))clock.textContent=fmt(a.duration);remaining()}
 clock.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();clock.click()}}
@@ -172,11 +175,11 @@ $('cover').addEventListener('load',()=>{
 })
 
 // --- Waveform of the whole recording.
-// Short files are decoded in full at a low rate. Long MP3 mixes are sampled:
+// Short files are decoded in full at a low rate. Long mixes are sampled:
 // decoding a multi-hour file at once would need gigabytes of memory.
 const BARS=160
 async function peaksOf(t,alive){
- const bytes=t.file?await t.file:await (await fetch(t.src)).blob()
+ const bytes=fileOf(t)||await (await fetch(t.src)).blob()
  const length=finite(albumInfo.get(t)?.duration)||finite(a.duration)
  const decode=buffer=>new OfflineAudioContext(1,1,8000).decodeAudioData(buffer)
  const peak=(d,from,to)=>{let sum=0;for(let i=from;i<to;i++)sum+=d[i]*d[i];return Math.sqrt(sum/Math.max(1,to-from))}
@@ -184,15 +187,14 @@ async function peaksOf(t,alive){
  if(length&&length<=900&&bytes.size<=8e7){
   const d=(await decode(await bytes.arrayBuffer())).getChannelData(0)
   for(let i=0;i<BARS;i++)bars.push(peak(d,Math.floor(i*d.length/BARS),Math.floor((i+1)*d.length/BARS)))
- }else if(/\.mp3$/i.test(t.file?.name||'')){
-  const chunk=24576
+ }else{
+  const cut=await window.openPieces(bytes,{seconds:1.5,length:length||0}).catch(()=>null);if(!cut)return null
   for(let i=0;i<BARS;i++){
    if(!alive())return null
-   const from=Math.floor((bytes.size-chunk)*(i+.5)/BARS)
-   try{const d=(await decode(await bytes.slice(from,from+chunk).arrayBuffer())).getChannelData(0);bars.push(peak(d,0,d.length))}catch{bars.push(bars.at(-1)||0)}
+   try{const x=await cut.get(Math.floor(cut.count*(i+.5)/BARS)),d=(await decode(x.buffer)).getChannelData(0);bars.push(peak(d,0,d.length))}catch{bars.push(bars.at(-1)||0)}
    await new Promise(r=>setTimeout(r,8))
   }
- }else return null
+ }
  const max=Math.max(...bars)
  return max>0?bars.map(v=>Math.round((v/max)**.7*100)):null
 }
@@ -208,7 +210,7 @@ async function wave(){
  const t=current
  if(waveTrack===t)return
  waveTrack=t;$('seek').classList.remove('wave');window.songLine?.(null)
- if(!t||missing(t)||!(t.file||t.id.startsWith('demo'))||window.castPlayer)return
+ if(!t||missing(t)||!(fileOf(t)||t.id.startsWith('demo'))||window.castPlayer)return
  const alive=()=>waveTrack===t
  try{
   const key='wave_'+keyOf(t)
@@ -224,20 +226,21 @@ async function wave(){
   if(bars&&alive())drawWave(bars)
  }catch{}
 }
+window.redoWave=()=>{waveTrack=null;wave()}
 eachPlayer(p=>{p.addEventListener('loadedmetadata',()=>{if(p===a)wave()})})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&current&&waveTrack!==current)wave()})
 new MutationObserver(()=>{if(waveTrack!==current){waveTrack=null;wave()}}).observe($('song'),{childList:true})
 
 // --- Sleep timer: one tap in the player opens it, one more starts it
 const box=$('sleepBox'),timerOf=window.sleepTimer
-const clockOf=at=>new Date(at).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})
+const clockOf=at=>new Date(at).toLocaleTimeString(undaLang.locale,{hour:'2-digit',minute:'2-digit'})
 const leftOf=()=>Math.max(1,Math.ceil((timerOf.until-Date.now())/60000))
 let ticking
 function paintSleep(){
  const on=!!(timerOf.until||timerOf.end),left=timerOf.until?leftOf():0
  $('sleep').classList.toggle('on',on)
  $('sleepLabel').textContent=timerOf.until?(left<60?left+' min':Math.floor(left/60)+' h '+String(left%60).padStart(2,'0')):timerOf.end?'La final':'Timer'
- $('sleep').setAttribute('aria-label',on?'Temporizator de somn activ, '+(left?'mai sunt '+left+' minute':'la finalul piesei'):'Temporizator de somn')
+ $('sleep').setAttribute('aria-label',$('sleepLabel').textContent+' · '+(on?'Temporizator de somn activ, '+(left?'mai sunt '+left+' minute':'la finalul piesei'):'Temporizator de somn'))
  $('sleepActive').hidden=!on;$('sleepLess').hidden=$('sleepMore').hidden=!timerOf.until;$('sleepLess').disabled=left<=15
  $('sleepInfo').textContent=timerOf.until?'Muzica se oprește la '+clockOf(timerOf.until)+' · mai sunt '+left+' min':timerOf.end?'Muzica se oprește la finalul piesei':'Când se oprește muzica?'
  $('sleepTrack').hidden=!!window.castPlayer
