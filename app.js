@@ -86,9 +86,11 @@ function firstSong(){
 function render(){
  $('count').textContent=tracks.length+(tracks.length===1?' piesă':' piese')
  $('like').classList.toggle('liked',!!current?.like)
+ // Only beside the whole list, never beside favourites or a playlist.
+ $('clearAll').hidden=tab!==0||!tracks.length||!!window.castPlayer
  drawTools();const list=visible()
  scanTags();if(!current&&!restoring&&tracks.some(t=>!missing(t)))queueMicrotask(firstSong)
- $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Marchează cu ♡ piesele preferate.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga în playlist.':tab===0?'Nicio piesă nu corespunde filtrului.':'Nu urmează nicio piesă.')+'</p>'
+ $('rows').innerHTML=list.length?'':'<p>'+(!tracks.length?'Adaugă muzică pentru a începe.':$('query').value?'Niciun rezultat.':tab===1?'Marchează cu ♡ piesele preferate.':tab===3?'Piesele ascultate vor apărea aici.':tab===4?'Deschide meniul ••• al unei piese pentru a o adăuga într-o listă.':tab===0?'Nicio piesă nu corespunde filtrului.':'Nu urmează nicio piesă.')+'</p>'
  if(!tracks.length){$('rows').replaceChildren();window.welcome?.($('rows'))}
  // Rows are added in pages. The page count survives a refresh of the same view.
  const view=[tab,chosen,$('query').value,window.collectionLabel?.()].join('|')
@@ -124,7 +126,7 @@ function addRow(t,list){
  remove.onclick=()=>trackMenu(t,pick,()=>{
  if(window.castPlayer)return $('devices').click()
  if(tab===4&&activeList())return changeList(activeList(),t)
- if(!confirm('Elimini „'+t.name+'” din bibliotecă și playlisturi?'))return
+ if(!confirm('Elimini „'+t.name+'” din bibliotecă și din listele tale?'))return
  removeTracks([t])
  })
  for(const b of r.querySelectorAll('button:not(.pick)'))b.title=b.ariaLabel
@@ -237,7 +239,9 @@ if(ms)for(const action of ['seekforward','seekbackward'])try{ms.setActionHandler
 lockButtons()
 $('query').oninput=render
 const tabs=[...document.querySelectorAll('nav button')]
-tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(x=>x.classList.toggle('on',x===b));render()})
+// The row of tabs may be wider than a phone: the chosen one comes fully into view.
+const showTab=b=>requestAnimationFrame(()=>{const n=b.parentElement,x=b.getBoundingClientRect(),y=n.getBoundingClientRect();if(!x.width)return;if(x.right>y.right-8)n.scrollLeft+=x.right-y.right+8;else if(x.left<y.left+8)n.scrollLeft-=y.left+8-x.left})
+tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(x=>x.classList.toggle('on',x===b));render();showTab(b)})
 $('add').onclick=()=>{$('error').textContent='';$('modal').showModal()}
 $('choose').onclick=()=>$('files').click()
 function updateFolder(){if(folderHandle){$('refresh').hidden=false;$('refresh').style.display='flex';$('refresh').textContent='Actualizează • '+folderHandle.name}}

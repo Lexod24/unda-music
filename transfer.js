@@ -5,7 +5,7 @@
 const {panel,views,show,notify,el,act,title,note,meta,stat}=window.studioKit
 const PAGE='Transfer între dispozitive',LIFE=10*60e3,PART=48000
 const pageOpen=()=>$('studio').open&&window.studioPage===PAGE,redraw=()=>{if(pageOpen())show(PAGE)}
-const size=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':n<1e9?Math.round(n/1e6)+' MB':(n/1e9).toFixed(1).replace('.',',')+' GB',songs=n=>n+(n===1?' piesă':n%100>0&&n%100<20||n===0?' piese':' de piese')
+const size=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':n<1e9?Math.round(n/1e6)+' MB':(n/1e9).toFixed(1).replace('.',',')+' GB',songs=n=>n+(n===1?' piesă':n%100>0&&n%100<20||n===0?' piese':' de piese'),listsOf=n=>n===1?'o listă':n+(n%100>0&&n%100<20?' liste':' de liste')
 const deviceName=(()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1?'iPad':/Android/.test(u)?(/Mobile/.test(u)?'telefon Android':'tabletă Android'):/Macintosh/.test(u)?'Mac':/Windows/.test(u)?'calculator Windows':'alt dispozitiv'})()
 
 // --- The code: only what the other side cannot guess, short enough for an easy QR.
@@ -119,7 +119,7 @@ async function give(kind){
    if(r.t==='saved'){out.done++;me.theirs.keys.add(key);me.theirs.marks.add(mark(f))}else out.bad=(out.bad||0)+1
   }
   if(lists.length)send({t:'lists',lists:lists.map(id=>{const l=getData(id);return {id,name:l.name,cover:l.cover,keys:l.keys.map(k=>{const t=findTrack(k);return [k,t?.file?mark(t.file):'']})}})})
-  send({t:'done'});me.said='Trimise: '+songs(out.done)+(lists.length?' și '+(lists.length===1?'un playlist':lists.length+' playlisturi'):'')+'.'+(out.bad?' Netrimise: '+out.bad+'.':'');message(me.said)
+  send({t:'done'});me.said='Trimise: '+songs(out.done)+(lists.length?' și '+listsOf(lists.length):'')+'.'+(out.bad?' Netrimise: '+out.bad+'.':'');message(me.said)
  }catch(e){
   if(link!==me)return
   if(e.message==='read'){try{send({t:'cancel'})}catch{}}
@@ -231,7 +231,7 @@ views[PAGE]=()=>{
  if(view==='wait'){title(me.name);note('Se conectează…');act('Renunță',()=>drop());return}
  title('Conectat cu '+me.name)
  if(view==='ask'){
-  const x=me.incoming;el('p',(x.count?songs(x.count)+' · '+size(x.all):'Fără piese noi')+(x.lists?' · '+(x.lists===1?'un playlist':x.lists+' playlisturi'):''),panel,'toneSay');act('Primește',()=>{view='move';redraw();stayAwake();send({t:'accept'})}).className='primary';act('Refuză',()=>{me.incoming=null;view='ready';send({t:'refuse'});redraw()});return
+  const x=me.incoming;el('p',(x.count?songs(x.count)+' · '+size(x.all):'Fără piese noi')+(x.lists?' · '+listsOf(x.lists):''),panel,'toneSay');act('Primește',()=>{view='move';redraw();stayAwake();send({t:'accept'})}).className='primary';act('Refuză',()=>{me.incoming=null;view='ready';send({t:'refuse'});redraw()});return
  }
  if(view==='move'){
   const p=el('progress','',panel);p.id='transferBar';p.max=1;p.ariaLabel='Progresul transferului';el('p','',panel,'toneSay').id='transferName';const c=el('p','',panel);c.id='transferCount';progress();note('Păstrează Unda deschisă pe ambele dispozitive. Muzica poate continua.')

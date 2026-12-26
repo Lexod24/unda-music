@@ -366,3 +366,11 @@ section .heading #add{padding:9px 16px;font-size:14px;gap:6px;white-space:nowrap
 .welcome button,#home .welcome button{min-height:48px;padding:12px 22px;border-radius:26px;justify-content:center}
 .welcome button:not(.primary){background:#ffffff12}
 #panel .twin{width:100%;text-align:left}#panel .twin .title{flex:1;min-width:0}#panel .twin em{flex:none;font-style:normal;color:var(--gold)}#panel .twin[aria-pressed=false]{opacity:.62}#panel .twin[aria-pressed=false] em{text-decoration:line-through}
+
+/* Emptying the library, apart from adding to it */
+section .heading .studioClear{gap:6px;min-height:38px;padding:7px 13px;border:0;border-radius:20px;background:#ffffff12;color:#e69e90;font-size:13px;white-space:nowrap}
+@media(max-width:760px){:root section .heading{flex-wrap:wrap;justify-content:flex-start;gap:10px 8px}section .heading #count{margin-left:auto}section .heading:after{content:'';order:1;flex:0 0 100%;height:0;margin-top:-10px}section .heading .studioOpen,section .heading .studioClear{order:2;min-height:44px}}
+/* Where columns are narrow the sign is enough; its name stays for screen readers and on hover. */
+@media(min-width:841px) and (max-width:1699px){section .heading .studioClear{flex:0 0 44px;width:44px;padding:0;justify-content:center}section .heading .studioClear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+/* A very large count moves the last button to a second row instead of under the next column. */
+@media(min-width:841px){:root:root:root:root:root body:not(.focusMode) section>.line>.heading,:root:root:root:root body:not(.focusMode):has(#next-up:not([hidden])) section>.line>.heading{flex-wrap:wrap;row-gap:10px}}

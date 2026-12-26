@@ -103,19 +103,19 @@ function drawTools(){
  if(tab!==4)return
  if(!activeList())chosen=''
  if(!chosen){
- button(box,'+ Playlist nou',()=>editList(),'accent')
+ button(box,'+ Listă nouă',()=>editList(),'accent')
  for(const id of playlists()){
  const l=getData(id),b=button(box,l.name+' · '+l.keys.length,()=>{chosen=id;$('query').value='';render()},'plbutton')
  if(l.cover){const img=new Image();img.src=l.cover;img.alt='';b.prepend(img)}
  }
  }else{
  const l=activeList()
- button(box,'‹ Liste',()=>{chosen='';render()})
+ button(box,'‹ Listele mele',()=>{chosen='';render()})
  const title=document.createElement('b');title.textContent=l.name;box.append(title)
  window.listTools?.(box,chosen,l)
  button(box,'Adaugă piese',()=>tabs[0].click(),'accent')
  button(box,'Redenumește',()=>editList(null,chosen))
- button(box,'Șterge',()=>{if(confirm('Ștergi playlistul? Piesele rămân în bibliotecă.')){put(chosen,null);chosen='';render()}})
+ button(box,'Șterge',()=>{if(confirm('Ștergi lista? Piesele rămân în bibliotecă.')){put(chosen,null);chosen='';render()}})
  }
 }
 function changeList(list,t,id=chosen){
@@ -125,13 +125,13 @@ function changeList(list,t,id=chosen){
 }
 function editList(t,id){
  const box=$('choices');box.replaceChildren()
- $('pickTitle').textContent=id?'Redenumește':t?'Adaugă în playlist':'Playlist nou'
+ $('pickTitle').textContent=id?'Redenumește':t?'Adaugă în listele mele':'Listă nouă'
  if(t)for(let k of playlists()){
  let l=getData(k)
  button(box,l.name+(l.keys.includes(keyOf(t))?'  ✓':'  +'),()=>{changeList(l,t,k);$('picker').close()})
  }
  $('listName').value=id?getData(id).name:''
- $('createList').textContent=id?'Salvează':'Creează playlist'
+ $('createList').textContent=id?'Salvează':'Creează lista'
  $('listForm').onsubmit=e=>{
  e.preventDefault();let name=$('listName').value.trim();if(!name)return
  let k=id||'p_'+crypto.randomUUID()

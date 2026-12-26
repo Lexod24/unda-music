@@ -143,10 +143,10 @@ window.trackMenu=(t,pick,remove)=>{
  }
  if(t.cloud)add(t.file?'Redă din nou din '+t.source:'Descarcă pe dispozitiv',()=>t.file?window.releaseOffline(t):window.keepOffline(t))
  if(fileOf(t)||t.id.startsWith('demo'))add('Piese asemănătoare',()=>window.openSimilar(t))
- add('Adaugă în playlist',()=>editList(t))
+ add('Adaugă în listele mele',()=>editList(t))
  extra.push(add('Informații audio',()=>window.audioDetails(t)),add('Detalii și copertă',()=>window.editTags(t)))
  add(t.like?'Elimină din favorite':'Adaugă la favorite',()=>favorite(t))
- if(!window.castPlayer)add(tab===4&&activeList()?'Elimină din playlist':'Elimină din bibliotecă',remove).className='danger'
+ if(!window.castPlayer)add(tab===4&&activeList()?'Elimină din listă':'Elimină din bibliotecă',remove).className='danger'
  if(window.undaLevel.simple){
   for(const b of extra)b.hidden=true
   const more=button(box,'Mai multe',()=>{more.remove();for(const b of extra)b.hidden=false;extra[0].focus()});extra[0].before(more)

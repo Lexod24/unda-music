@@ -63,7 +63,7 @@ views[PAGE]=()=>{
  if(!now.length)return note('Nu există duplicate. O piesă aflată deja în bibliotecă nu se adaugă a doua oară.')
  found=now;queueMicrotask(()=>{if(found===now)$('studio').addEventListener('close',()=>{if(found===now)found=null},{once:true})})
  const total=()=>now.filter(g=>g.on).reduce((s,g)=>s+g.rest.length,0),label=()=>'Elimină duplicatele · '+total()
- note('Rămâne varianta cu sunetul mai bun, împreună cu favoritele, playlisturile și statisticile. Atinge o piesă pentru a păstra toate variantele ei.')
+ note('Rămâne varianta cu sunetul mai bun, împreună cu favoritele, listele și statisticile. Atinge o piesă pentru a păstra toate variantele ei.')
  const go=act(label(),clean);go.className='primary'
  const about=t=>[(t.file?.name||t.cloud?.name||'').split('.').pop().toUpperCase(),fmt(meta(t).duration),((fileOf(t)?.size||t.cloud?.size||0)/1048576).toFixed(1).replace('.',',')+' MB'].filter(Boolean).join(' · ')
  for(const [head,l] of [['Fișiere identice',now.filter(g=>g.exact)],['Aceeași piesă, fișiere diferite',now.filter(g=>!g.exact)]])if(l.length){
@@ -78,8 +78,9 @@ window.twinsButton=box=>{
 }
 window.clearLibrary=()=>{
  if(!tracks.length)return message('Biblioteca este deja goală.')
- if(!confirm('Ștergi toată lista: '+songs(tracks.length)+'?\n\nFișierele originale nu sunt afectate, iar playlisturile rămân, fără piese.'+(userId?' Piesele dispar și de pe celelalte dispozitive conectate la cont.':'')+' Poți anula imediat după ștergere.'))return
+ if(!confirm('Golești biblioteca: '+songs(tracks.length)+'?\n\nFișierele originale nu sunt afectate, iar listele tale rămân, fără piese.'+(userId?' Piesele dispar și de pe celelalte dispozitive conectate la cont.':'')+' Poți anula imediat după ștergere.'))return
  count=0;close();removeTracks([...tracks])
 }
+$('clearAll').onclick=()=>window.clearLibrary()
 window.tidyKit={groups,print}
 })()

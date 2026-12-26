@@ -27,7 +27,7 @@ views[PAGE]=()=>{
  if(f.artists.length>1){title('Artiștii anului');f.artists.slice(0,5).forEach(([a,n],i)=>{const p=el('p','',panel,'yearLine');el('b',i+1+'. '+a,p);el('span',times(n),p)})}
  title('Lună de lună');const chart=el('div','',panel,'week year'),max=Math.max(...f.months);f.months.forEach((v,i)=>{const c=el('div','',chart);c.title=monthName(i)+' · '+span(v);el('i','',c).style.height=Math.round(v/max*90)+'px';el('small',monthName(i).slice(0,3),c)})
  note('Asculți cel mai mult în ziua de '+dayName(biggest(f.week))+'.');if(f.genres.length)note('Genul anului · '+f.genres[0][0])
- act('Salvează ca playlist',()=>{window.studioKit.newList(tr('Piesele anului '+year),f.songs.slice(0,50).map(x=>x[0]));render();window.updateViews?.();notify('Playlist salvat.')})
+ act('Salvează în listele mele',()=>{window.studioKit.newList(tr('Piesele anului '+year),f.songs.slice(0,50).map(x=>x[0]));render();window.updateViews?.();notify('Lista a fost salvată.')})
  act('Distribuie imaginea',()=>share(f)).className='primary'
  note('Rezumatul este calculat pe acest dispozitiv, din ce ai ascultat aici.')
 }

@@ -42,7 +42,7 @@ window.selectionTools=box=>{
  const run=(text,cb)=>button(box,text,()=>{if(picked.size)cb(selected())},'accent')
  button(box,'Toate',()=>{const all=visible();if(all.every(t=>picked.has(t)))picked.clear();else all.forEach(t=>picked.add(t));render();mark()})
  if(!window.castPlayer)run('Redă la urmă',list=>{const rest=list.filter(t=>t!==current&&!missing(t));queue=queue.filter(t=>!rest.includes(t)).concat(rest);resetShuffle();remember(false);endSelection();message('Adăugate la urmă: '+rest.length)})
- run('În playlist',list=>toPlaylist(list))
+ run('În listele mele',list=>toPlaylist(list))
  if(window.cloudLacks?.().length)run('Descarcă',list=>{endSelection();window.downloadSongs(list)})
  run('Favorite',list=>{for(const t of list)if(!t.like){t.like=true;save(t);publishTrack(t)}endSelection()})
  if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+(list.length===1?'o piesă':list.length+' piese')+' din bibliotecă?')){endSelection();removeTracks(list)}})
@@ -60,10 +60,10 @@ $('rows').addEventListener('click',e=>{
  picked.has(t)?picked.delete(t):picked.add(t);drawTools()
 },true)
 function toPlaylist(list){
- show('Bibliotecă');panel.replaceChildren();title('Adaugă '+(list.length===1?'o piesă':list.length+' piese')+' în playlist')
+ show('Bibliotecă');panel.replaceChildren();title('Adaugă '+(list.length===1?'o piesă':list.length+' piese')+' în listele mele')
  for(const id of playlists())act(getData(id).name,()=>{const l=getData(id);put(id,{...l,keys:[...new Set([...l.keys,...list.map(keyOf)])]});close();endSelection()})
- const name=window.studioKit.field('Playlist nou')
- act('Creează playlist',()=>{if(name.value.trim()){newList(name.value,list);close();endSelection()}})
+ const name=window.studioKit.field('Listă nouă')
+ act('Creează lista',()=>{if(name.value.trim()){newList(name.value,list);close();endSelection()}})
 }
 
 // --- Playlist duration, cover and export
@@ -73,7 +73,7 @@ window.listTools=(box,id,l)=>{
  if(items.length)button(box,'Exportă M3U',()=>download(l.name.replace(/[\\/:*?"<>|]/g,' ')+'.m3u','#EXTM3U\n'+items.map(t=>'#EXTINF:'+Math.round(meta(t).duration)+','+meta(t).name.replace(/[\r\n]/g,' ')+'\n'+(t.file?.name||t.src||t.name)).join('\n')))
  button(box,'Copertă',()=>{
   const i=document.createElement('input');i.type='file';i.accept='image/jpeg,image/png,image/webp'
-  i.onchange=async()=>{try{put(id,{...getData(id),cover:await squareCover(i.files[0],192)});message('Coperta playlistului a fost salvată.')}catch{message('Imagine indisponibilă.')}}
+  i.onchange=async()=>{try{put(id,{...getData(id),cover:await squareCover(i.files[0],192)});message('Coperta listei a fost salvată.')}catch{message('Imagine indisponibilă.')}}
   i.click()
  })
 }

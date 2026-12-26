@@ -65,10 +65,10 @@ const groups={
   ['cloud','Muzică din cloud',window.cloudNames?.()+', cu redare directă','google drive dropbox icloud onedrive online streaming nor',()=>show('Muzică din cloud')],
   ['sort','Sortare și filtre','Artiști, albume, genuri, duplicate','organizare colectii top neascultate lossless',()=>at('Bibliotecă'),()=>collectionLabel()],
   ['queue','Duplicate','O piesă, o singură dată','dubluri dublate duplicari identice curata',()=>show('Duplicate')],
-  ['delete','Șterge toată lista','Golește biblioteca, cu posibilitate de anulare','elimina sterge tot toate piesele goleste curata reset',leave(()=>window.clearLibrary())],
+  ['delete','Golește biblioteca','Elimină toate piesele, cu posibilitate de anulare','elimina sterge lista tot toate piesele goleste curata reset',leave(()=>window.clearLibrary())],
   ['check','Selectează mai multe','Acțiuni pentru mai multe piese','multiplu',()=>{at('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>[...b.childNodes].some(n=>/^(Selectează|Select )/.test(n.data||''))).click()}],
   ['near','Piese asemănătoare','După cum sună piesa curentă','similar radio recomandari la fel',()=>window.openSimilar(current)],
-  ['send','Transfer între dispozitive','Piese și playlisturi, direct prin Wi‑Fi','trimite primeste telefon calculator qr airdrop sincronizare nou wifi',()=>show('Transfer între dispozitive'),()=>window.transferKit?.view==='ready'?'Conectat':''],
+  ['send','Transfer între dispozitive','Piese și liste, direct prin Wi‑Fi','playlist trimite primeste telefon calculator qr airdrop sincronizare nou wifi',()=>show('Transfer între dispozitive'),()=>window.transferKit?.view==='ready'?'Conectat':''],
   ['image','Coperți lipsă','Imagini din arhive libere, pentru piesele fără copertă','coperta album poza imagine artwork musicbrainz cauta',()=>show('Coperți lipsă')],
   ['save','Backup','Salvează și restaurează biblioteca','restaurare copie export telefon nou',()=>at('Backup')]
  ],

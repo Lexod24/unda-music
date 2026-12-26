@@ -148,7 +148,7 @@ function library(){
  choice('Categorie',Object.keys(groups),'Artiști',draw)
  const box=el('div','',panel,'groupBox');draw('Artiști')
  act('Duplicate',()=>show('Duplicate'))
- if(tracks.length&&!window.castPlayer)act('Șterge toată lista',()=>window.clearLibrary()).className='danger'
+ if(tracks.length&&!window.castPlayer)act('Golește biblioteca',()=>window.clearLibrary()).className='danger'
 }
 async function squareCover(file,size){
  const bmp=await createImageBitmap(file),c=document.createElement('canvas'),s=Math.min(bmp.width,bmp.height)
@@ -192,8 +192,8 @@ function lineup(){
   act('×',()=>{queue.splice(i,1);changed()},row).ariaLabel='Elimină din listă'
  }
  act('Golește lista',()=>{queue=queue.slice(0,queue.indexOf(current)+1);changed()})
- const name=field('Nume playlist','Lista mea')
- act('Salvează lista ca playlist',()=>{if(!name.value.trim()||!queue.length)return;newList(name.value,queue);render();notify('Playlist salvat.')})
+ const name=field('Numele listei','Lista mea')
+ act('Salvează în listele mele',()=>{if(!name.value.trim()||!queue.length)return;newList(name.value,queue);render();notify('Lista a fost salvată.')})
  act('Exportă M3U',()=>download('Unda.m3u','#EXTM3U\n'+queue.map(t=>'#EXTINF:'+Math.round(meta(t).duration)+','+meta(t).name.replace(/[\r\n]/g,' ')+'\n'+(t.file?.name||t.src||t.name)).join('\n')))
  note('M3U conține nume de fișiere și linkuri complete. Păstrează-l privat.')
 }

@@ -213,7 +213,7 @@ views['Mixul meu']=()=>{
   title(wish.said.slice(0,-1).join(', ').replace(/^./,x=>x.toUpperCase())||'Mix din biblioteca ta')
   note(list.length+(list.length===1?' piesă · ':' piese · ')+duration(total)+(mix.short?' · atât se potrivește din biblioteca ta':''))
   const row=el('div','',panel,'mixActions');act('Redă',()=>play(mix.list),row).className='primary';act('Altă variantă',()=>make(wishText),row)
-  act('Salvează ca playlist',()=>{newList(wishText.replace(/^./,x=>x.toUpperCase()).slice(0,80),mix.list);render();window.updateViews?.();notify('Playlist salvat.')},row)
+  act('Salvează în listele mele',()=>{newList(wishText.replace(/^./,x=>x.toUpperCase()).slice(0,80),mix.list);render();window.updateViews?.();notify('Lista a fost salvată.')},row)
   songList(list,next=>{mix.list=next;if(!next.length)mix=null;show('Mixul meu')})
  }
  scanBox()
@@ -224,7 +224,7 @@ views['Piese asemănătoare']=()=>{
  const t=seed&&tracks.includes(seed)?seed:current;if(!t)return note('Pornește o piesă pentru a găsi altele asemănătoare.')
  title(meta(t).name)
  if(!heard.has(t))note(local(t)&&!failed.has(t)?'Se analizează piesa…':'Această piesă nu poate fi analizată.')
- else{const list=similar(t);if(list.length){const row=el('div','',panel,'mixActions');act('Redă de aici',()=>play([t,...list]),row).className='primary';act('Salvează ca playlist',()=>{newList(tr('Asemănătoare cu '+meta(t).name),[t,...list]);render();window.updateViews?.();notify('Playlist salvat.')},row);songList(list)}else note('Analizează biblioteca pentru a găsi piese asemănătoare.')}
+ else{const list=similar(t);if(list.length){const row=el('div','',panel,'mixActions');act('Redă de aici',()=>play([t,...list]),row).className='primary';act('Salvează în listele mele',()=>{newList(tr('Asemănătoare cu '+meta(t).name),[t,...list]);render();window.updateViews?.();notify('Lista a fost salvată.')},row);songList(list)}else note('Analizează biblioteca pentru a găsi piese asemănătoare.')}
  scanBox()
 }
 window.homeWish=box=>{const b=button(box,'',()=>show('Mixul meu'),'wishOpen');b.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900Z"/></svg><span>Ce vrei să asculți?</span>'}
