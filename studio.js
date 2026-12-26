@@ -415,17 +415,18 @@ function crossfeed(ctx,input,output){
 }
 window.toneBands=()=>{
  const tuning=window.tuningNow?.(),own=window.smartTone?.(current)
- return [...toneValues().map((gain,i)=>({type:i===0?'lowshelf':i===4?'highshelf':'peaking',frequency:hz[i],Q:.85,gain})),
-  ...bands.map((frequency,i)=>({type:'peaking',frequency,Q:1.35,gain:cfg.eq[i]+(own?.[i]||0)})),
+ return [...exactGains(toneValues(),true).map((gain,i)=>({type:i===0?'lowshelf':i===4?'highshelf':'peaking',frequency:hz[i],Q:.85,gain})),
+  ...exactGains(cfg.eq.map((v,i)=>v+(own?.[i]||0)),false).map((gain,i)=>({type:'peaking',frequency:bands[i],Q:1.35,gain})),
   {type:'lowshelf',frequency:95,gain:cfg.bass+(tuning?.bass||0)},{type:'highshelf',frequency:2800,gain:tuning?.treble||0}]
 }
 window.extraEnabled=()=>!!(window.smartTone?.(current)||(cfg.smart&&(current?.file||current?.cloud))||cfg.virtualBass||cfg.crossfeed||(cfg.auto&&(current?.file||current?.cloud))||window.missingHighs?.(current)||cfg.bass||cfg.amp||cfg.balance||cfg.width!==100||cfg.eq.some(Boolean)||cfg.continuous||cfg.overlap||cfg.fade||window.tuningNow?.())
 window.tuneStudio=slow=>{
  if(!fx)return
  const {filters,shelf,treble,gain,pan,matrix,highs,deep,cross,ctx,limited}=fx,plain=window.isComparing?.()
- const set=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.02)
+ const set=(p,v)=>glide(p,v,ctx.currentTime,.02)
  const tuning=window.tuningNow?.(),bass=cfg.bass+(tuning?.bass||0),high=tuning?.treble||0,own=window.smartTone?.(current)
- filters.forEach((f,i)=>set(f.gain,plain?0:cfg.eq[i]+(own?.[i]||0)))
+ const ten=exactGains(cfg.eq.map((v,i)=>v+(own?.[i]||0)),false,ctx.sampleRate)
+ filters.forEach((f,i)=>set(f.gain,plain?0:ten[i]))
  set(shelf.gain,plain?0:bass);set(treble.gain,plain?0:high);set(pan.pan,plain?0:cfg.balance/100)
  const w=plain?1:cfg.width/100
  matrix.forEach((n,i)=>set(n.gain,(1+(i===0||i===3?w:-w))/2))
@@ -449,7 +450,7 @@ function setLevel(player,t,response=toneResponse(fx.ctx,window.toneBands()),slow
  const same=last?.t===t&&!player.paused
  p.unda={t,v}
  p.cancelScheduledValues(now)
- if(same)p.setTargetAtTime(v,now,slow?1.2:.02);else p.setValueAtTime(v,now)
+ if(same)glide(p,v,now,slow?1.2:.02);else p.setValueAtTime(v,now)
 }
 // A gain that is measured while the track plays is approached slowly.
 window.applyLevels=slow=>{
@@ -591,7 +592,7 @@ window.setSpectrumStyle=v=>{if(!styles.includes(v))return;cfg.style=v;persist();
 window.privateMode=cfg.private
 function appearance(){
  const refresh=()=>{persist();paint()}
- const l=el('label','Limba aplicației'),pick=el('select','',l);for(const [v,name] of [['ro','Română'],['en','English']])pick.add(new Option(name,v));pick.value=undaLang.now;pick.onchange=()=>undaLang.set(pick.value)
+ const l=el('label','Limba aplicației'),pick=el('select','',l);for(const [v,name] of [['en','English'],['ro','Română']])pick.add(new Option(name,v));pick.value=undaLang.now;pick.onchange=()=>undaLang.set(pick.value)
  choice('Paletă',Object.keys(themes),cfg.theme,v=>{cfg.theme=v;refresh()})
  check('Lumină ambientală','ambient',paint)
  check('Negru OLED','oled',paint)

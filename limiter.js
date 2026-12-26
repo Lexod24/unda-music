@@ -11,7 +11,7 @@ class Limiter extends AudioWorkletProcessor{
   this.delay=[new Float32Array(this.size),new Float32Array(this.size)]
   this.want=new Float32Array(this.n).fill(1);this.box=new Float32Array(this.n).fill(1)
   this.sum=this.n;this.env=1;this.at=0;this.hold=0
-  this.release=1-Math.exp(-1/(sampleRate*.12));this.ceiling=10**(-1/20)
+  this.release=1-Math.exp(-1/(sampleRate*.12));this.still=Math.round(sampleRate*.03);this.wait=0;this.ceiling=10**(-1/20)
   this.lowest=1;this.report=0
  }
  process([input],[output]){
@@ -32,7 +32,10 @@ class Limiter extends AudioWorkletProcessor{
    if(this.want[slot]<1)this.hold=this.n
    let low=1
    if(this.hold>0){this.hold--;for(let k=0;k<this.n;k++)if(this.want[k]<low)low=this.want[k]}
-   this.env=Math.min(low,this.env+(1-this.env)*this.release)
+   // The gain rests between the waves of a bass note: following each wave would distort it.
+   if(low<this.env||low<1&&low<=this.env+1e-6){this.env=Math.min(this.env,low);this.wait=this.still}
+   else if(this.wait>0)this.wait--
+   else this.env=Math.min(low,this.env+(1-this.env)*this.release)
    if(this.env>.99999)this.env=1
    this.sum+=this.env-this.box[slot];this.box[slot]=this.env
    const gain=this.env===1&&this.sum>this.n-1e-3?1:Math.min(1,this.sum/this.n)

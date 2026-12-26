@@ -6,7 +6,9 @@ const LANGS=['ro','en']
 let lang='ro'
 try{
  const old=Object.keys(localStorage).some(k=>/^(undaStudio|undaSound|undaView|unda\.v2\.)/.test(k))
- lang=LANGS.includes(localStorage.undaLang)?localStorage.undaLang:old||/^(ro|mo)\b/i.test(navigator.language||'ro')?'ro':'en'
+ lang=LANGS.includes(localStorage.undaLang)?localStorage.undaLang:old?'ro':'en'
+ // Kept from the first start, so that later settings do not make a new installation look old.
+ localStorage.undaLang=lang
 }catch{}
 window.undaLang={get now(){return lang},locale:lang==='en'?'en-GB':'ro-RO',set(v){if(!LANGS.includes(v)||v===lang)return;try{localStorage.undaLang=v}catch{}location.reload()}}
 window.tr=s=>s
@@ -39,13 +41,13 @@ function text(s,deep=0){
 window.tr=s=>typeof s==='string'?text(s):s
 
 // Names that belong to the listener.
-const NAMES='.title b,#song,#carSong,#trackName,#transferName,.cloudList,.cloudPath,.qrow>span,#mini b,.tile b,.hero b,.lyrics,#wordsView,.wordsText,.yearLine b,#missingName,script,style,textarea',SMALL='#identity,.title small,#artist,#carArtist,.tile small,.hero small,#mini small'
+const NAMES='.title b,#song,#carSong,#trackName,#transferName,.cloudList,.cloudPath,.qrow>span,#mini b,.tile b,.hero b,.lyrics,#words,#farSong,#farArtist,#farNext button,.wordsText,.yearLine b,#missingName,script,style,textarea',SMALL='#identity,.title small,#artist,#carArtist,.tile small,.hero small,#mini small'
 const own=e=>!!e?.closest?.(NAMES),known=/^(Bibliotecă pe acest dispozitiv|Cont Unda|Unda • Demo|Import local|Transfer|Reconectează|De reconectat|Link (salvat|reconectat)|Dropbox|Google Drive|.* · (Online|Dropbox|Google Drive))$/
 const ATTR=['aria-valuetext','aria-label','title','placeholder','alt','label']
 function node(n){
  if(n.nodeType===3){const e=n.parentElement;if(!e||own(e)||e.closest(SMALL)&&!known.test(n.data.trim())&&!/^\s*(· )?\d+ BPM$/.test(n.data))return;const t=text(n.data);if(t!==n.data)n.data=t;return}
  if(n.nodeType!==1||n.closest('script,style'))return
- if(!own(n))for(const a of ATTR){const v=n.getAttribute(a);if(v){const t=text(v);if(t!==v)n.setAttribute(a,t)}}
+ if(!own(n)||n.tagName==='TEXTAREA'||n.id==='words')for(const a of ATTR){const v=n.getAttribute(a);if(v){const t=text(v);if(t!==v)n.setAttribute(a,t)}}
  for(const c of n.childNodes)node(c)
 }
 new MutationObserver(list=>{for(const m of list)if(m.type==='childList')m.addedNodes.forEach(node);else node(m.type==='characterData'?m.target:Object.assign(m.target))}).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTR})

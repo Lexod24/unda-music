@@ -72,7 +72,7 @@ function paint(clock){
  if(!far||!$('farPlay'))return
  const at=now(),bar=$('farSeek');if(Date.now()-holding>700){bar.max=far.long||1;bar.value=at;fillSlider(bar)}bar.disabled=!far.long;$('farAt').textContent=fmt(at);$('farLong').textContent=far.long?fmt(far.long):'–:––';if(clock)return
  const n=$('farNote');n.textContent=mute?line.name+' nu răspunde. Verifică dacă Unda este deschisă acolo și dacă există internet.':far.blocked?'Browserul de acolo cere o primă atingere. Apasă o dată Redă pe '+line.name+', apoi folosește comenzile de aici.':'';n.hidden=!n.textContent
- $('farSong').textContent=far.song||'Nicio piesă';$('farArtist').textContent=far.artist
+ $('farSong').textContent=far.song||tr('Nicio piesă');$('farArtist').textContent=far.artist
  const p=$('farPlay');p.innerHTML=far.paused?I.Play:I.Pause;p.ariaLabel=far.paused?'Redă':'Pauză';const l=$('farLike');l.classList.toggle('liked',far.like);l.setAttribute('aria-pressed',String(far.like))
  if(Date.now()-holding>700){$('farVolume').value=far.volume;fillSlider($('farVolume'))}
  const key=JSON.stringify(far.next),box=$('farNext');if(box.dataset.key!==key){box.dataset.key=key;box.replaceChildren();if(far.next.length)el('h3','Urmează',box);for(const [k,n,w] of far.next){const b=button(box,'',()=>order('jump',k),'farRow');el('b',n,b);if(w)el('small',w,b)}}

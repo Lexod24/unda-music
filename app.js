@@ -384,11 +384,33 @@ function dropEngine(){
 const presets={
  'Original':null,'Echilibrat':[2,0,-1,1,2],'Bas cald':[8,4,-1,-2,-1],
  'Voce':[-6,-2,4,5,1],'Acustic':[-1,2,0,3,4],'Clasică':[2,0,-1,1,4],'Rock':[6,2,-3,3,5],'Electronic':[8,2,-4,2,6],
- 'Pop':[3,-2,2,4,2],'Hip-Hop':[9,4,-2,1,2],'Jazz':[3,3,-2,1,4],'Dans':[7,-2,0,4,3],
+ 'Pop':[-2,2,4,2,-2],'Hip-Hop':[9,4,-2,1,2],'Jazz':[3,3,-2,1,4],'Dans':[7,-2,0,4,3],
  'Căști':[5,1,-2,1,3],'Telefon':[-8,5,2,4,2],'Mașină':[5,-4,0,3,4],'Bas redus':[-9,-3,0,1,1],'Manual':[0,0,0,0,0]}
 let eqAmount=1
 // Active tone in dB: the profile, scaled by its intensity.
 const toneValues=()=>(presets[mode]||[0,0,0,0,0]).map(v=>Math.max(-12,Math.min(12,mode==='Manual'?v:Math.round(v*eqAmount*2)/2)))
+// Neighbouring bands add up: with every slider at +6 the sound would rise by 9 dB. The filters get
+// gains worked out so that what is heard at each band is exactly what the slider shows.
+const exactKept=new Map()
+function exactGains(values,five,rate=graph?.ctx.sampleRate||48000){
+ if(!values.some(Boolean))return values.slice()
+ const key=values.join()+five+rate;if(exactKept.has(key))return exactKept.get(key)
+ const centres=five?hz:[31,62,125,250,500,1000,2000,4000,8000,16000],points=five?[55,300,1000,3500,13000]:centres,n=values.length
+ // Response in dB of one filter, the same formulas as BiquadFilterNode.
+ const one=(i,gain,f)=>{
+  const A=10**(gain/40),w=2*Math.PI*Math.min(centres[i],rate*.45)/rate,c=Math.cos(w),s=Math.sin(w),shelf=five&&(i===0?1:i===4?-1:0);let b,a
+  if(shelf){const q=Math.SQRT2*Math.sqrt(A)*s,m=A-1,p=A+1,x=shelf*c;b=[A*(p-m*x+q),2*A*shelf*(m-p*x),A*(p-m*x-q)];a=[p+m*x+q,-2*shelf*(m+p*x),p+m*x-q]}
+  else{const q=s/(2*(five?.85:1.35));b=[1+q*A,-2*c,1-q*A];a=[1+q/A,-2*c,1-q/A]}
+  const t=2*Math.PI*Math.min(f,rate*.45)/rate,size=([x,y,z])=>(x+y*Math.cos(t)+z*Math.cos(2*t))**2+(y*Math.sin(t)+z*Math.sin(2*t))**2
+  return 10*Math.log10(size(b)/size(a))
+ }
+ let g=values.slice()
+ for(let k=0;k<30;k++){
+  const miss=points.map((f,j)=>values[j]-g.reduce((sum,v,i)=>sum+(v?one(i,v,f):0),0));if(Math.max(...miss.map(Math.abs))<.02)break
+  g=g.map((v,i)=>Math.max(-24,Math.min(24,v+miss[i]*.8)))
+ }
+ if(exactKept.size>400)exactKept.clear();exactKept.set(key,g);return g
+}
 let mode='Original',graph,visual=false,forceDirect=false,suspendedMode=''
 try{
  const saved=JSON.parse(localStorage.undaSound||'{}')
@@ -426,11 +448,14 @@ function graphFor(ctx,source){
  tail.connect(ctx.destination)
  return {ctx,trim,filters,source,tail}
 }
+// Glides to a value and then holds it exactly; a glide alone only comes near it.
+function glide(param,v,now,time){param.cancelScheduledValues(now);param.setTargetAtTime(v,now,time);param.setValueAtTime(v,now+time*18)}
 function tune(g,values,smooth){
  const now=g.ctx.currentTime
- const adjust=(param,v)=>smooth?param.setTargetAtTime(v,now,.018):param.setValueAtTime(v,now)
+ const adjust=(param,v)=>{if(smooth)return glide(param,v,now,.018);param.cancelScheduledValues(now);param.setValueAtTime(v,now)}
  // Level and headroom for the whole chain are set once, in tuneStudio.
  adjust(g.trim.gain,1)
+ values=exactGains(values,true,g.ctx.sampleRate)
  g.filters.forEach((node,i)=>adjust(node.gain,window.isComparing?.()?0:values[i]))
 }
 function route(){
