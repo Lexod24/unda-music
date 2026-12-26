@@ -45,5 +45,6 @@ views[PAGE]=()=>{
   const label=()=>'Salvează coperțile · '+found.filter(x=>x.use).length,go=act(label(),keep);go.className='primary'
  }
 }
+window.archive={ask,quote,alike,who,plain,host:HOST}
 window.coverKit={wanted,reset(){tried.clear();found=[];said=''}}
 })()

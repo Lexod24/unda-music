@@ -83,8 +83,8 @@ const order=new Intl.Collator('ro',{numeric:true}).compare
 const finite=n=>Number.isFinite(n)?n:0
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 function meta(t){
- const {name,artist,album,genre}=trackInfo(t)
- return {name,artist,album,genre,folder:t.file?.webkitRelativePath?.split('/').slice(0,-1).join('/')||t.source,duration:finite(albumInfo.get(t)?.duration)||finite(t.duration)}
+ const {name,artist,album,genre,year}=trackInfo(t)
+ return {name,artist,album,genre,year,folder:t.file?.webkitRelativePath?.split('/').slice(0,-1).join('/')||t.source,duration:finite(albumInfo.get(t)?.duration)||finite(t.duration)}
 }
 const stat=t=>getData('stats_'+keyOf(t))||{}
 let sort='Ordinea implicită',filter='Toate',group='',groupValue='',lastPlay
@@ -94,7 +94,7 @@ function rows(q){
  if(q){
   const words=fold(q).split(/\s+/).filter(Boolean)
   list=list.filter(t=>{
-   const m=meta(t),text=fold([m.name,m.artist,m.album,m.genre,m.folder,t.name,t.source].join(' '))
+   const m=meta(t),text=fold([m.name,m.artist,m.album,m.genre,m.year,m.folder,t.name,t.source].join(' '))
    return words.every(w=>text.includes(w))
   })
  }
@@ -138,7 +138,7 @@ function library(){
  act('Resetează filtrele',()=>{resetCollection();apply()})
  act('Selectează mai multe piese',()=>{apply();window.startSelection()})
  title('Explorează după')
- const groups={'Artiști':'artist','Albume':'album','Genuri':'genre','Foldere':'folder'}
+ const groups={'Artiști':'artist','Albume':'album','Genuri':'genre','Ani':'year','Foldere':'folder'}
  function draw(v){
   const k=groups[v];box.replaceChildren()
   const counts=new Map()
@@ -157,7 +157,7 @@ async function squareCover(file,size){
 }
 window.editTags=t=>{
  show('Bibliotecă');panel.replaceChildren();title('Detalii locale')
- const m=meta(t),fields=['name','artist','album','genre'].map((k,i)=>field(['Titlu','Artist','Album','Gen'][i],m[k]))
+ const m=meta(t),fields=['name','artist','album','genre','year'].map((k,i)=>field(['Titlu','Artist','Album','Gen','An'][i],m[k]));fields[4].inputMode='numeric';fields[4].maxLength=4
  let cover=t.meta?.cover
  const image=el('input','');image.type='file';image.accept='image/jpeg,image/png,image/webp';image.ariaLabel='Copertă'
  image.onchange=async()=>{
@@ -166,8 +166,8 @@ window.editTags=t=>{
   }catch{notify('Imagine indisponibilă.')}
  }
  act('Salvează local',async()=>{
-  const [name,artist,album,genre]=fields.map(i=>i.value.trim())
-  const updated={...t,meta:{name,artist,album,genre,cover}}
+  const [name,artist,album,genre,year]=fields.map(i=>i.value.trim());if(year&&!/^[12]\d{3}$/.test(year))return notify('Anul are patru cifre.')
+  const updated={...t,meta:{name,artist,album,genre,year,cover}}
   try{await write(t.id,updated);t.meta=updated.meta;render();close()}catch{notify('Nu s-au putut salva detaliile.')}
  })
  note('Fișierul original rămâne intact. Redări înregistrate: '+(stat(t).plays||0))
@@ -610,7 +610,7 @@ function backup(){
     if(marks&&(!Array.isArray(marks)||marks.some(m=>!Number.isFinite(m.at)||typeof m.name!=='string')))throw Error()
     const progress=stats&&typeof stats==='object'?Object.fromEntries(['last','plays','seconds','duration'].filter(k=>Number.isFinite(stats[k])).map(k=>[k,stats[k]])):null
     const meta={}
-    for(const k of ['name','artist','album','genre'])if(typeof x.meta?.[k]==='string')meta[k]=x.meta[k]
+    for(const k of ['name','artist','album','genre','year'])if(typeof x.meta?.[k]==='string')meta[k]=x.meta[k]
     if(typeof x.meta?.cover==='string'&&x.meta.cover.startsWith('data:image/jpeg;base64,'))meta.cover=x.meta.cover
     const f=size?new File([file.slice(pos,pos+size)],filename,{type,lastModified:date}):undefined
     pos+=size

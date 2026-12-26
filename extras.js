@@ -3,7 +3,12 @@ const {cfg,pages,views,panel,persist,show,close,notify,el,act,title,note,meta,st
 const minutes=s=>s<3600?Math.round(s/60)+' min':(s/3600).toFixed(1).replace('.',',')+' ore'
 
 // --- Removal with undo. Data is erased only after the undo window closes.
-const toast=$('toast');let pending=null
+const toast=$('toast');let pending=null,edited=null
+// Any other change that can be taken back uses the same line, once the removal is over.
+window.offerUndo=async(text,undo)=>{
+ await flushRemoval();clearTimeout(edited?.timer)
+ toast.querySelector('span').textContent=text;toast.hidden=false;edited={undo,timer:setTimeout(()=>{edited=null;toast.hidden=true},15000)}
+}
 window.flushRemoval=async()=>{
  if(!pending)return
  const {items,timer}=pending;pending=null;clearTimeout(timer);toast.hidden=true
@@ -11,7 +16,7 @@ window.flushRemoval=async()=>{
  if(await erase(list))message('O piesă nu a putut fi eliminată din stocare.')
 }
 window.removeTracks=async list=>{
- await flushRemoval()
+ await flushRemoval();clearTimeout(edited?.timer);edited=null
  const gone=new Set(list),wasQueue=queue.slice(),wasCurrent=current,at=a.currentTime
  pending={items:list.map(t=>({t,index:tracks.indexOf(t)})).sort((x,y)=>x.index-y.index),wasQueue,wasCurrent,at}
  tracks=tracks.filter(t=>!gone.has(t));queue=queue.filter(t=>!gone.has(t))
@@ -23,6 +28,7 @@ window.removeTracks=async list=>{
  pending.timer=setTimeout(flushRemoval,list.length>20?15000:8000)
 }
 toast.querySelector('button').onclick=()=>{
+ if(edited){const {undo,timer}=edited;edited=null;clearTimeout(timer);toast.hidden=true;return undo()}
  if(!pending)return
  const {items,timer,wasQueue,wasCurrent,at}=pending;pending=null;clearTimeout(timer);toast.hidden=true;try{localStorage.removeItem(goneMark())}catch{}
  for(const {t,index} of items)tracks.splice(index,0,t)
@@ -44,6 +50,7 @@ window.selectionTools=box=>{
  if(!window.castPlayer)run('Redă la urmă',list=>{const rest=list.filter(t=>t!==current&&!missing(t));queue=queue.filter(t=>!rest.includes(t)).concat(rest);resetShuffle();remember(false);endSelection();message('Adăugate la urmă: '+rest.length)})
  run('În listele mele',list=>toPlaylist(list))
  if(window.cloudLacks?.().length)run('Descarcă',list=>{endSelection();window.downloadSongs(list)})
+ run('Editează',list=>window.editSongs(list))
  run('Favorite',list=>{for(const t of list)if(!t.like){t.like=true;save(t);publishTrack(t)}endSelection()})
  if(!window.castPlayer)run('Elimină',list=>{if(confirm('Elimini '+(list.length===1?'o piesă':list.length+' piese')+' din bibliotecă?')){endSelection();removeTracks(list)}})
  button(box,'Gata',endSelection)
@@ -51,6 +58,7 @@ window.selectionTools=box=>{
  return true
 }
 window.markSelection=mark
+window.leaveSelection=()=>{if(picked)endSelection()}
 function mark(){if(picked)for(const r of $('rows').children)if(r.track){r.classList.toggle('chosen',picked.has(r.track));r.querySelector('.pick').setAttribute('aria-pressed',String(picked.has(r.track)))}}
 $('rows').addEventListener('click',e=>{
  if(!picked)return

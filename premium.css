@@ -374,3 +374,21 @@ section .heading .studioClear{gap:6px;min-height:38px;padding:7px 13px;border:0;
 @media(min-width:841px) and (max-width:1699px){section .heading .studioClear{flex:0 0 44px;width:44px;padding:0;justify-content:center}section .heading .studioClear span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* A very large count moves the last button to a second row instead of under the next column. */
 @media(min-width:841px){:root:root:root:root:root body:not(.focusMode) section>.line>.heading,:root:root:root:root body:not(.focusMode):has(#next-up:not([hidden])) section>.line>.heading{flex-wrap:wrap;row-gap:10px}}
+/* Editing many songs, details found, folders */
+#panel .editCover{width:120px;height:120px;border-radius:14px;object-fit:cover;display:block;margin:4px 0 16px}
+#panel .editCover[hidden]{display:none}
+.detailList{display:grid;gap:8px;margin:8px 0 18px}
+#panel .detailList button{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:center;text-align:left;margin:0;padding:12px 14px;min-height:60px;border-radius:16px}
+#panel .detailList button[aria-pressed=false]{opacity:.62}
+#panel .detailList button[aria-pressed=false] .got{text-decoration:line-through}
+.detailList .title,.folderRow .title{display:grid;gap:2px;min-width:0}
+.detailList .title b,.detailList .title small,.folderRow .title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.detailList .title b,.folderRow .title b{font-weight:500}
+.detailList small,.folderRow small{color:var(--quiet)}
+.detailList .got{display:grid;gap:2px;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.detailList .got i{font-style:normal;color:var(--quiet)}.detailList .got em{font-style:normal}
+.folderRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0}
+#panel .folderRow button{margin:0;min-height:44px}
+@media(max-width:420px){#panel .detailList button{grid-template-columns:1fr;gap:8px}}
+#panel .detailList small,#panel .folderRow small,#panel .detailList b,#panel .folderRow b{margin:0;padding:0;display:block}
+#panel .folderRow button{padding:0 16px}

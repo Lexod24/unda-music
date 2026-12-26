@@ -11,6 +11,7 @@ function trackInfo(t){
   artist:edit.artist||info.artist||(byFile&&!/^\d+$/.test(parts[0])?parts[0]:''),
   album:edit.album||info.album||'',
   genre:edit.genre||info.genre||'',
+  year:edit.year||(info.year?String(info.year):''),
   art:edit.cover||info.art||t.art+'.jpg'
  }
 }
@@ -67,14 +68,14 @@ async function readTags(t){
  const file=fileOf(t),id=stamp(file)
  try{
   const saved=await tagCache('readonly',s=>s.get(keyOf(t)))
-  if(saved?.id===id&&saved.v===2)return {...saved.info,art:saved.cover?coverURL(saved.cover):null}
+  if(saved?.id===id&&saved.v===3)return {...saved.info,art:saved.cover?coverURL(saved.cover):null}
  }catch{}
  const info=await readAlbum(file)
  try{
   let cover=null
   if(info.art){cover=await smallCover(info.art);URL.revokeObjectURL(info.art);info.art=coverURL(cover)}
   const {art,...rest}=info
-  await tagCache('readwrite',s=>s.put({id,v:2,info:rest,cover},keyOf(t)))
+  await tagCache('readwrite',s=>s.put({id,v:3,info:rest,cover},keyOf(t)))
  }catch{}
  return info
 }

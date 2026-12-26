@@ -64,12 +64,15 @@ const groups={
   ['plus','Adaugă muzică','Fișiere, foldere sau linkuri','import incarca',leave(()=>$('add').click())],
   ['cloud','Muzică din cloud',window.cloudNames?.()+', cu redare directă','google drive dropbox icloud onedrive online streaming nor',()=>show('Muzică din cloud')],
   ['sort','Sortare și filtre','Artiști, albume, genuri, duplicate','organizare colectii top neascultate lossless',()=>at('Bibliotecă'),()=>collectionLabel()],
+  ['list','Foldere','Folderele importate, actualizate împreună','director sincronizare reimport actualizare calculator',()=>show('Foldere'),()=>folders.length?String(folders.length):''],
   ['queue','Duplicate','O piesă, o singură dată','dubluri dublate duplicari identice curata',()=>show('Duplicate')],
   ['delete','Golește biblioteca','Elimină toate piesele, cu posibilitate de anulare','elimina sterge lista tot toate piesele goleste curata reset',leave(()=>window.clearLibrary())],
   ['check','Selectează mai multe','Acțiuni pentru mai multe piese','multiplu',()=>{at('Bibliotecă');[...panel.querySelectorAll('button')].find(b=>[...b.childNodes].some(n=>/^(Selectează|Select )/.test(n.data||''))).click()}],
+  ['theme','Editează piesele','Artist, album, gen, an și copertă, la mai multe deodată','taguri etichete metadata modifica redenumeste selectie grup tag',()=>show('Editează piesele')],
   ['near','Piese asemănătoare','După cum sună piesa curentă','similar radio recomandari la fel',()=>window.openSimilar(current)],
   ['send','Transfer între dispozitive','Piese și liste, direct prin Wi‑Fi','playlist trimite primeste telefon calculator qr airdrop sincronizare nou wifi',()=>show('Transfer între dispozitive'),()=>window.transferKit?.view==='ready'?'Conectat':''],
   ['image','Coperți lipsă','Imagini din arhive libere, pentru piesele fără copertă','coperta album poza imagine artwork musicbrainz cauta',()=>show('Coperți lipsă')],
+  ['text','Detalii lipsă','Album, an și gen, din arhiva liberă MusicBrainz','taguri etichete metadata completare automata musicbrainz cauta informatii',()=>show('Detalii lipsă')],
   ['save','Backup','Salvează și restaurează biblioteca','restaurare copie export telefon nou',()=>at('Backup')]
  ],
  'Aplicație':[
@@ -117,7 +120,7 @@ $('goMenu').onclick=$('menuTop').onclick=$('coverMenu').onclick=window.openMenu
 $('studioBack').onclick=window.openMenu
 
 // Frequent actions, visible in the player and on Home. The user can choose them.
-const short={'Temporizator':'Timer','Sunet inteligent':'Reglaj','Piese asemănătoare':'Similare','Transfer între dispozitive':'Transfer','Muzică din cloud':'Cloud','Coperți lipsă':'Coperți','Rezumatul anului':'Rezumat','Viteză și salturi':'Viteză','Calitatea piesei':'Calitate','Calibrare pentru căști':'Calibrare','Volum uniform':'Volum','Profil pentru fiecare ieșire':'Ieșiri','Sunet avansat':'Sunet','Adaugă muzică':'Adaugă','Sortare și filtre':'Sortare','Selectează mai multe':'Selecție','Teme și culori':'Teme','Modele de spectru':'Spectru','Statistici și istoric':'Statistici','Ecran și repaus':'Ecran','Ascultare privată':'Privat'}
+const short={'Temporizator':'Timer','Sunet inteligent':'Reglaj','Piese asemănătoare':'Similare','Transfer între dispozitive':'Transfer','Muzică din cloud':'Cloud','Coperți lipsă':'Coperți','Detalii lipsă':'Detalii','Editează piesele':'Editare','Rezumatul anului':'Rezumat','Viteză și salturi':'Viteză','Calitatea piesei':'Calitate','Calibrare pentru căști':'Calibrare','Volum uniform':'Volum','Profil pentru fiecare ieșire':'Ieșiri','Sunet avansat':'Sunet','Adaugă muzică':'Adaugă','Sortare și filtre':'Sortare','Selectează mai multe':'Selecție','Teme și culori':'Teme','Modele de spectru':'Spectru','Statistici și istoric':'Statistici','Ecran și repaus':'Ecran','Ascultare privată':'Privat'}
 const usual={home:['Temporizator','Egalizator','Urmează','Mod auto','Statistici și istoric'],player:['Urmează','Marcaje','Calitatea piesei']}
 const chosenFor=k=>(cfg[k]||(level.simple?k==='home'?['Temporizator','Egalizator','Mod auto']:[]:usual[k])).map(name=>all.find(i=>i[1]===name)).filter(Boolean)
 function strip(box,k,last){

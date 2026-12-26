@@ -151,7 +151,7 @@ async function finish(me){
  if(f.got!==x.file.size)return answer('failed')
  try{
   const file=new File([...f.parts,...f.small],text(x.file.name,300)||'piesa',{type:text(x.file.type,80)||'',lastModified:Number.isFinite(x.file.date)?x.file.date:Date.now()})
-  const key=valid(x.key)?x.key:crypto.randomUUID(),info={};for(const k of ['name','artist','album','genre'])if(typeof x.meta?.[k]==='string')info[k]=x.meta[k].slice(0,400)
+  const key=valid(x.key)?x.key:crypto.randomUUID(),info={};for(const k of ['name','artist','album','genre','year'])if(typeof x.meta?.[k]==='string')info[k]=x.meta[k].slice(0,400)
   if(typeof x.meta?.cover==='string'&&x.meta.cover.length<2e6&&x.meta.cover.startsWith('data:image/jpeg;base64,'))info.cover=x.meta.cover
   // A song that is known only by name, from the account or a backup, gets its file here.
   const twin=!findTrack(key)&&await window.twinOf(file);if(twin){await window.giveFile(twin,file);if(x.like&&!twin.like){twin.like=true;save(twin);publishTrack(twin)}me.map.set(x.key,keyOf(twin));me.got++;if(me.incoming)me.incoming.done++;answer('saved');render();progress();return}

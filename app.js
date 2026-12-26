@@ -4,7 +4,7 @@ const drawIcons=()=>document.querySelectorAll('[data-i]:empty').forEach(e=>e.tag
 drawIcons()
 // Windows further down the page are not read yet.
 document.addEventListener('DOMContentLoaded',drawIcons)
-let tracks=[],queue=[],current,tab=0,blob,db,folderHandle,installEvent
+let tracks=[],queue=[],current,tab=0,blob,db,folders=[],installEvent
 // The library starts empty. Songs come only from the listener; tests bring their own.
 const demos=window.undaSamples||[],retired=t=>!demos.length&&/^demo[0-3]$/.test(t?.id||t)
 const fmt=n=>isFinite(n)?(n>=3600?Math.floor(n/3600)+':'+String(Math.floor(n/60)%60).padStart(2,'0'):Math.floor(n/60))+':'+String(Math.floor(n%60)).padStart(2,'0'):'–:––'
@@ -50,7 +50,7 @@ async function init(){
  op.onupgradeneeded=()=>op.result.createObjectStore('data')
  db=await request(op)
  let data=await readLibrary(db)
- folderHandle=data.find(x=>x.kind==='directory')
+ {const store=()=>db.transaction('data').objectStore('data');folders=[];for(const key of await request(store().getAllKeys()))if(/^folder(:|$)/.test(key))folders.push({key,handle:await request(store().get(key))})}
  tracks=data.filter(x=>x.id).sort((x,y)=>y.date-x.date)
  for(let t of demos)if(!tracks.some(x=>x.id===t.id))tracks.push(t)
  tracks=tracks.filter(t=>!t.deleted)
@@ -244,7 +244,14 @@ const showTab=b=>requestAnimationFrame(()=>{const n=b.parentElement,x=b.getBound
 tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(x=>x.classList.toggle('on',x===b));render();showTab(b)})
 $('add').onclick=()=>{$('error').textContent='';$('modal').showModal()}
 $('choose').onclick=()=>$('files').click()
-function updateFolder(){if(folderHandle){$('refresh').hidden=false;$('refresh').style.display='flex';$('refresh').textContent='Actualizează • '+folderHandle.name}}
+// Every folder stays known; one that is already here is not kept twice.
+function updateFolder(){const n=folders.length;$('refresh').hidden=!n;$('refresh').style.display=n?'flex':'none';if(n)$('refresh').textContent=n===1?'Actualizează • '+folders[0].handle.name:'Actualizează folderele · '+n}
+async function keepFolder(handle){
+ for(const f of folders)if(await f.handle.isSameEntry(handle).catch(()=>false))return
+ const key='folder:'+crypto.randomUUID();await write(key,handle);folders.push({key,handle});updateFolder()
+}
+async function forgetFolder(f){await putRecord(f.key,undefined);folders=folders.filter(x=>x!==f);updateFolder()}
+const folderOf=new WeakMap()
 // One import at a time: two at once could add the same song twice.
 let importing=Promise.resolve()
 function importMusic(...x){return importing=importing.then(()=>importNow(...x))}
@@ -269,7 +276,7 @@ async function importNow(files,links='',handle){
  parse(lists.at(-1).lines.filter(x=>/^https:/i.test(x)).join('\n'));continue}
  if(/\.(lrc|cue)$/i.test(f.name)){beside.push(f);continue}
  if(!/\.(mp3|wav|m4a|aac|flac|ogg|opus|webm|aiff)$/i.test(f.name)&&!f.type.startsWith('audio/'))continue
- items.push({file:f,name:f.name.replace(/\.[^.]+$/,''),source:handle?.name||'Import local',id:'file:'+ (f.webkitRelativePath||f.name)+':'+f.size+':'+f.lastModified})
+ items.push({file:f,name:f.name.replace(/\.[^.]+$/,''),source:folderOf.get(f)||handle?.name||'Import local',id:'file:'+ (f.webkitRelativePath||f.name)+':'+f.size+':'+f.lastModified})
  }
  if(!items.length&&!lists.length&&!beside.length)throw Error('Alege fișiere audio sau linkuri HTTPS valide.')
  let added=[],date=Date.now(),twice=0;const twins=new Map()
@@ -291,8 +298,8 @@ async function importNow(files,links='',handle){
   }
   if(keys.length)put('p_'+crypto.randomUUID(),{name:list.name,keys:[...new Set(keys)]})
  }
- if(handle){await write('folder',handle);folderHandle=handle;updateFolder()}
- $('urls').value='';$('modal').close();$('query').value='';window.resetCollection?.();tabs[0].click()
+ if(handle)await keepFolder(handle)
+ $('error').textContent='';$('urls').value='';$('modal').close();$('query').value='';window.resetCollection?.();tabs[0].click()
  if(a.paused&&added.length&&!getData('playback')){queue=tracks.slice();select(added[0],false)}else queue.push(...added)
  if(added.length)navigator.storage?.persist?.().catch(()=>{})
  const matched=beside.length?await window.importBeside(beside):0;bad+=beside.length-matched
@@ -301,17 +308,31 @@ async function importNow(files,links='',handle){
 }
 $('stream').onclick=()=>importMusic([],$('urls').value)
 for(let id of ['files','directory'])$(id).onchange=e=>{let files=[...e.target.files];e.target.value='';importMusic(files)}
+async function filesIn(h){
+ const files=[],walk=async d=>{for await(const entry of d.values())if(entry.kind==='directory')await walk(entry);else{const f=await entry.getFile();folderOf.set(f,h.name);files.push(f)}}
+ await walk(h);return files
+}
+// All known folders in one go. One that is gone or refused does not stop the others.
+async function refreshFolders(list=folders){
+ const open=[],closed=[],files=[]
+ // Permissions first, while the tap still counts.
+ for(const f of list){let ok=false;try{ok=await f.handle.requestPermission({mode:'read'})==='granted'}catch{};(ok?open:closed).push(f)}
+ for(const f of open)try{files.push(...await filesIn(f.handle))}catch{closed.push(f)}
+ if(files.length)await importMusic(files)
+ const names=closed.map(f=>f.handle.name).join(', ')
+ if(closed.length){const text='Nu am acces la: '+names+'. Permite accesul sau adaugă folderul din nou.';$('error').textContent=text;if(files.length)message($('msg').textContent+' • Fără acces: '+names);return text}
+ if(!files.length)message('Nu sunt fișiere în foldere.')
+ return ''
+}
 async function scan(h){
  try{
  if(!h)h=await showDirectoryPicker()
  if(await h.requestPermission({mode:'read'})!=='granted')throw Error()
- let files=[]
- async function walk(d){for await(let entry of d.values())if(entry.kind==='directory')await walk(entry);else files.push(await entry.getFile())}
- await walk(h);await importMusic(files,'',h)
+ await importMusic(await filesIn(h),'',h)
  }catch(e){if(e.name!=='AbortError')$('error').textContent='Nu am acces la folder. Alege fișierele individual.'}
 }
 $('folder').onclick=()=>window.showDirectoryPicker?scan():$('directory').click()
-$('refresh').onclick=()=>scan(folderHandle)
+$('refresh').onclick=()=>refreshFolders()
 const displayModes=['standalone','window-controls-overlay','minimal-ui','fullscreen'].map(mode=>matchMedia('(display-mode: '+mode+')'))
 function installationUI(){
  const canInstall=!!installEvent&&!navigator.standalone&&!displayModes.some(m=>m.matches)
