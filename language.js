@@ -5,7 +5,9 @@
 const LANGS=['ro','en']
 let lang='ro'
 try{
- const old=Object.keys(localStorage).some(k=>/^(undaStudio|undaSound|undaView|unda\.v2\.)/.test(k))
+ const old=Object.keys(localStorage).some(k=>/^(undaStudio|undaSound|undaView|undaJoined|unda\.v2\.)/.test(k))
+ // Read by studio.js too, before anything else is stored here.
+ window.undaBefore=old
  lang=LANGS.includes(localStorage.undaLang)?localStorage.undaLang:old?'ro':'en'
  // Kept from the first start, so that later settings do not make a new installation look old.
  localStorage.undaLang=lang

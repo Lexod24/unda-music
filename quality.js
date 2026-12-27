@@ -181,7 +181,7 @@ views['Calitate']=()=>{
  const processing=a===processed&&graph&&!window.castPlayer&&!window.airRouting
  if(processing){const p=el('p',limiterText());p.id='limiterState'}
  window.studioKit.check('Reconstruiește frecvențele înalte','restore',()=>window.refreshSound?.())
- note('Acționează numai când analiza detectează o limită sub 17,5 kHz. Armonicele sunt recreate discret din banda existentă. Detaliul pierdut la comprimare nu poate fi recuperat exact.')
+ note('Pentru fișiere foarte comprimate, cu o limită sub 17,5 kHz. Unda adaugă discret armonice create din sunetul existent. Pot suna mai deschis, dar nu fac parte din înregistrare; pentru fidelitate, lasă opțiunea oprită.')
  if(processing){
   title('Ascultă diferența')
   const b=act('Fără efecte',()=>{setCompare(!comparing);b.textContent=comparing?'Cu efecte':'Fără efecte';state.textContent=comparing?'Se aude: fără efecte':'Se aude: cu efecte'})

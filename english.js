@@ -1265,4 +1265,5 @@ window.undaEnglish=[["Elimini „{}” din bibliotecă și din listele tale?","R
 ["Se aude: cu calibrare","Playing: with calibration"],
 ["Se aude: fără calibrare","Playing: without calibration"],
 ["Calibrare salvată și activă.","Calibration saved and active."],
-["Pentru ca aceste căști să își regăsească singure calibrarea, pornește „Profil pentru fiecare ieșire” din Meniu.","To have these headphones find their calibration by themselves, turn on “Profile for each output” in the Menu."]]
+["Pentru ca aceste căști să își regăsească singure calibrarea, pornește „Profil pentru fiecare ieșire” din Meniu.","To have these headphones find their calibration by themselves, turn on “Profile for each output” in the Menu."],
+["Pentru fișiere foarte comprimate, cu o limită sub 17,5 kHz. Unda adaugă discret armonice create din sunetul existent. Pot suna mai deschis, dar nu fac parte din înregistrare; pentru fidelitate, lasă opțiunea oprită.","For heavily compressed files, with a limit below 17.5 kHz. Unda gently adds harmonics made from the existing sound. They can sound more open, but they are not part of the recording; for accuracy, leave this off."]]

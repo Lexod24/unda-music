@@ -10,18 +10,24 @@
   player.addEventListener('play',()=>{if(player===a&&interrupted()&&(session?.state==='interrupted'||window.tapped()))interruption()})
  })
  const session=navigator.audioSession,STOPPED='Procesare audio suspendată de sistem. Efectele revin la următoarea pornire din aplicație.'
- let pending=null,recovery
+ let pending=null,recovery,doubted=null,returned=-1e9
  const interrupted=()=>session?.state==='interrupted'||(a===processed&&graph?.ctx.state==='interrupted')
  window.audioInterrupted=interrupted
  function interruption(){
   if(window.castPlayer){pending=null;return}
   if(interrupted()){
    if(Date.now()<stuck)return
+   // Only the engine reports it, not the audio of the phone. Either iOS stopped the engine
+   // of a page in the background, or another app wants the sound: judge() tells which.
+   if(session?.state==='active'&&!a.paused&&!a.ended){
+    if(!doubted){clearTimeout(recovery);doubted={track:current,player:a,src:a.src,time:a.currentTime};setTimeout(judge,900)}
+    return
+   }
    clearTimeout(recovery)
    if(!a.paused&&!a.ended){
-    pending={track:current,player:a,src:a.src,time:a.currentTime}
+    hold(a.currentTime)
     a.pause()
-    remember(false,pending.time)
+    remember(false,a.currentTime)
    }
    recovery=setTimeout(leaveContext,900)
    return
@@ -30,7 +36,21 @@
   const was=pending
   pending=null
   if(current!==was.track||a!==was.player||a.src!==was.src||!a.paused||a.ended||Math.abs(a.currentTime-was.time)>.5)return
-  resume(true)
+  returned=Date.now();resume(true)
+ }
+ // Music that has just come back by itself and is stopped again belongs to somebody who is
+ // using another app, video after video. It then waits for Play.
+ function hold(time){pending=document.hidden&&Date.now()-returned<20000?null:{track:current,player:a,src:a.src,time}}
+ // Another app that takes the sound also stops our player. If the player still moves on,
+ // only the engine was stopped: the music goes on without it, from the same place.
+ function judge(){
+  const was=doubted;doubted=null
+  if(!was||window.castPlayer||current!==was.track||a!==was.player||a.src!==was.src||a.ended)return
+  if(session.state!=='active')return interruption()
+  if(!interrupted())return
+  if(a.paused){if(!ourPause(1200))hold(a.currentTime);return}
+  if(a.currentTime-was.time<.3){hold(a.currentTime);a.pause();remember(false,a.currentTime);return}
+  pending=null;broken=true;bypassEffects(STOPPED,true);a.currentTime=was.time;if(a.paused)resume(true)
  }
  session?.addEventListener?.('statechange',interruption)
  function contextChanged(){
@@ -57,7 +77,7 @@
  function leaveContext(){
   if(!pending||!document.hidden||session?.state!=='active'||graph?.ctx.state!=='interrupted'||a!==processed)return
   if(current!==pending.track||a.src!==pending.src)return
-  pending=null;broken=true;bypassEffects(STOPPED,true);resume(true)
+  pending=null;broken=true;returned=Date.now();bypassEffects(STOPPED,true);resume(true)
  }
  // A context can also stop while it still reports that it is running. The player
  // moves on, in silence. Seen by its clock: wake it once, then leave it.
@@ -113,6 +133,7 @@
  // another app took over. The engine often dies with it, while it still reports that it
  // is running, so what it says is trusted only after a pause of our own.
  let own=0,ownTrack=null,stop=null,doubt=0
+ const ourPause=most=>Date.now()-own<most
  const away=()=>(Date.now()-stop.at)/1000
  const alive=most=>stop.ours&&away()<most&&graph?.ctx.state==='running'&&graph.ctx.currentTime-stop.clock>away()*.7-.2
  eachPlayer(player=>{

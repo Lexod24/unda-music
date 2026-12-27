@@ -3,7 +3,7 @@ const panel=$('panel'),dialog=$('studio'),pages=['Redare','Bibliotecă','Urmeaz�
 const styles=['Classic','VU','Mătase','Oglindă','Orbită','Undă','Contur','Puncte','Minimal','LED','Curcubeu','Cascadă','Pulsație','Particule','Stereo']
 const themes={Champagne:'#efd09e',Smarald:'#92dfc6',Lavandă:'#cab8ff',Argint:'#dde5ed',Ocean:'#8cc8ee',Midnight:'#a9b4d6'}
 const limits={speed:[.5,2],balance:[-100,100],width:[0,150],bass:[0,6],amp:[-12,3],overlap:[0,12],fade:[0,5],sensitivity:[.5,2],decay:[.3,3],glow:[0,1.5],virtualBass:[0,100]}
-const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:true,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:true,tuning:'',tunings:[],home:null,player:null,smart:false,smartPower:'Echilibrat',virtualBass:0,crossfeed:false,full:false,quiet:'auto',awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
+const cfg={theme:'Champagne',style:'Classic',speed:1,auto:true,balance:0,width:100,bass:0,amp:0,eq:Array(10).fill(0),saved:[],overlap:0,continuous:true,fade:0,ambient:true,oled:false,night:false,private:false,sensitivity:1,decay:1,glow:1,remaining:false,restore:false,tuning:'',tunings:[],home:null,player:null,smart:false,smartPower:'Echilibrat',virtualBass:0,crossfeed:false,full:false,quiet:'auto',awake:matchMedia('(hover:hover) and (pointer:fine)').matches}
 const validEq=v=>Array.isArray(v)&&v.length===10&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=12)
 const inRange=(k,v)=>Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1]
 // Accepts only known, valid settings. Used for stored data and for backups.
@@ -20,6 +20,11 @@ function adopt(source){
 }
 try{
  const old=JSON.parse(localStorage.undaStudio||'{}');adopt(old)
+ // Rebuilt highs are not in the file, so a new installation starts without them since
+ // 1.30.0. Who already used Unda keeps what was heard until now.
+ // Nothing else is written here: a restored backup looks for settings that were chosen.
+ localStorage.undaPure??=window.undaBefore?'old':'new'
+ if(old.restore===undefined&&localStorage.undaPure==='old')cfg.restore=true
  // Songs follow each other without a pause since 1.29.0. Once, for older settings too,
  // unless all processing was switched off.
  if(!localStorage.undaJoined){if(old.auto!==false)cfg.continuous=true;localStorage.undaJoined='1';if(localStorage.undaStudio)localStorage.undaStudio=JSON.stringify(cfg)}
@@ -447,10 +452,12 @@ window.tuneStudio=slow=>{
  setLevel(processed,current,response,slow);if(readyTrack)setLevel(spare,readyTrack,response)
 }
 // One gain per track: its own level, and what the tone changes for this very track.
-// The limiter catches short peaks, up to 3 dB; above that the whole track is lowered.
+// The limiter catches the shortest peaks, up to 1.5 dB; above that the whole track is
+// lowered. Measured on music: with 3 dB it worked about twice as much, for at most 0.9 dB of level.
+const SOFT=1.5
 function toneMakeup(response,t){
  const tuning=window.tuningNow?.(),{level,peak}=responseLevel(response,t)
- let makeup=tuning?.reserve?-level-tuning.reserve:-Math.max(level,peak-(fx.limited?3+headroomOf(t):0))
+ let makeup=tuning?.reserve?-level-tuning.reserve:-Math.max(level,peak-(fx.limited?SOFT+headroomOf(t):0))
  if(window.isComparing?.())makeup+=level
  return makeup
 }
